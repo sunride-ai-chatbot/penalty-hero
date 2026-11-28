@@ -1,11 +1,17 @@
 // What the player has done, kept on this phone only. Pure functions over a plain object; the screens decide when to save.
+/** the daily challenge: ten kicks, eight goals to pass; a day is done only when it was passed */
+export const DAILY_KICKS=10,DAILY_PASS=8;
 export const emptyStats=()=>({v:1,played:0,wins:0,streak:0,bestStreak:0,shots:0,goals:0,faced:0,saves:0,survRuns:0,survBest:0,tourPlayed:0,tourWins:0,tourBest:0,goalRun:0,bestGoalRun:0,shutouts:0,cupPlayed:0,cupWins:0,pracRuns:0,pracKicks:0,pracPoints:0,pracBulls:0,pracBest:0,pracBestBulls:0,
-  daily:{last:'',streak:0,bestStreak:0,best:0,total:0,scores:{}}});
+  daily:{last:'',streak:0,bestStreak:0,best:0,total:0,scores:{}},
+  prac:{last:'',streak:0,bestStreak:0,total:0,days:{}}});
 export function parseStats(raw){try{const o=JSON.parse(raw||'null');if(!o||typeof o!=='object')return emptyStats();const e=emptyStats();const out={...e};
   for(const k of Object.keys(e))if(typeof e[k]==='number'&&Number.isFinite(+o[k])&&+o[k]>=0)out[k]=Math.floor(+o[k]);
   const d=o.daily&&typeof o.daily==='object'?o.daily:{};out.daily={...e.daily};for(const k of ['streak','bestStreak','best','total'])if(Number.isFinite(+d[k])&&+d[k]>=0)out.daily[k]=Math.floor(+d[k]);
   if(typeof d.last==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d.last))out.daily.last=d.last;
-  out.daily.scores={};if(d.scores&&typeof d.scores==='object')for(const [k,v] of Object.entries(d.scores).slice(-60))if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&Number.isFinite(+v))out.daily.scores[k]=Math.max(0,Math.min(5,Math.floor(+v)));
+  out.daily.scores={};if(d.scores&&typeof d.scores==='object')for(const [k,v] of Object.entries(d.scores).slice(-60))if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&Number.isFinite(+v))out.daily.scores[k]=Math.max(0,Math.min(DAILY_KICKS,Math.floor(+v)));
+  const P=o.prac&&typeof o.prac==='object'?o.prac:{};out.prac={...e.prac,days:{}};for(const k of ['streak','bestStreak','total'])if(Number.isFinite(+P[k])&&+P[k]>=0)out.prac[k]=Math.floor(+P[k]);
+  if(typeof P.last==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(P.last))out.prac.last=P.last;
+  if(P.days&&typeof P.days==='object')for(const k of Object.keys(P.days).slice(-60))if(/^\d{4}-\d{2}-\d{2}$/.test(k))out.prac.days[k]=1;
   return out}catch(e){return emptyStats()}}
 /** one kick, seen from this phone: I kicked (goal or not) or I kept (saved or not) */
 export function recordKick(st,{iKick,how}){if(iKick){st.shots++;if(how==='goal'){st.goals++;st.goalRun++;st.bestGoalRun=Math.max(st.bestGoalRun,st.goalRun)}else st.goalRun=0}else{st.faced++;if(how==='save')st.saves++}return st}
@@ -23,3 +29,12 @@ export function dayBefore(key){const [y,m,d]=key.split('-').map(Number);return d
 /** Only the first try of a day counts. Returns true when this one was counted. */
 export function recordDaily(st,key,score){const D=st.daily;st.goalRun=0;if(D.scores[key]!==undefined)return false;D.scores[key]=score;D.total+=score;D.streak=D.last===dayBefore(key)?D.streak+1:1;D.bestStreak=Math.max(D.bestStreak,D.streak);D.last=key;D.best=Math.max(D.best,score);
   const keys=Object.keys(D.scores).sort();while(keys.length>60)delete D.scores[keys.shift()];return true}
+
+/** can the player still reach the pass mark, after `played` kicks with `goals` goals? (when not, the run ends and starts again) */
+export const canStillPass=(goals,played,kicks=DAILY_KICKS,need=DAILY_PASS)=>goals+(kicks-played)>=need;
+/** a day of the daily challenge counts only when it was passed (old five-kick scores are below the pass mark, so they never count) */
+export const dailyDone=(st,key)=>(st.daily.scores[key]??-1)>=DAILY_PASS;
+/** the daily practice: finishing the ten kicks once a day; consecutive days build the streak that opens prizes. True when this one was counted. */
+export function recordPracticeDay(st,key){const P=st.prac;if(P.days[key])return false;P.days[key]=1;P.total++;P.streak=P.last===dayBefore(key)?P.streak+1:1;P.bestStreak=Math.max(P.bestStreak,P.streak);P.last=key;
+  const keys=Object.keys(P.days).sort();while(keys.length>60)delete P.days[keys.shift()];return true}
+export const practiceDone=(st,key)=>!!st.prac.days[key];

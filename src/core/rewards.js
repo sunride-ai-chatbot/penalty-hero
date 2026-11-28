@@ -13,26 +13,40 @@ export const FIELDS=[
   {id:'auto',name:'לפי הקבוצה',swatch:['#0a111c','#3a5a7a']},{id:'night',name:'לילה',swatch:['#070c15','#3a5a7a']},{id:'dusk',name:'בין ערביים',swatch:['#1a1223','#ff9a62']},
   {id:'mist',name:'ערפל',swatch:['#0e1620','#8aa6bf']},{id:'golden',name:'שקיעה זהובה',swatch:['#3b2410','#ffc27a']},{id:'rain',name:'גשם',swatch:['#0a0f16','#6f8aa6']}];
 const FREE={balls:['classic'],fields:['auto','night']};
-const daily=st=>Math.max(st.daily?.bestStreak||0,st.daily?.streak||0);
-/** need: the number to reach; of(stats): where the player stands; opens: the prize, if any */
+const dailyStreak=st=>Math.max(st.daily?.bestStreak||0,st.daily?.streak||0);
+const pracStreak=st=>Math.max(st.prac?.bestStreak||0,st.prac?.streak||0);
+/** need: the number to reach; of(stats): where the player stands; opens: the prize, if any.
+ *  The balls are hard to get: the retro ball asks for five days of daily practice in a row, the ice ball for five days of the daily challenge in a row. */
 export const MEDALS=[
-  {id:'wins1',title:'ניצחון ראשון',need:1,of:s=>s.wins,opens:{ball:'neon'}},
-  {id:'wins3',title:'שלושה ניצחונות',need:3,of:s=>s.wins,opens:{field:'dusk'}},
-  {id:'wins10',title:'עשרה ניצחונות',need:10,of:s=>s.wins,opens:{ball:'gold'}},
-  {id:'wins25',title:'25 ניצחונות',need:25,of:s=>s.wins},
-  {id:'goals25',title:'25 שערים',need:25,of:s=>s.goals,opens:{ball:'retro'}},
+  {id:'wins1',title:'ניצחון ראשון',need:1,of:s=>s.wins},
+  {id:'wins5',title:'חמישה ניצחונות',need:5,of:s=>s.wins,opens:{ball:'neon'}},
+  {id:'wins10',title:'עשרה ניצחונות',need:10,of:s=>s.wins},
+  {id:'wins25',title:'25 ניצחונות',need:25,of:s=>s.wins,opens:{ball:'gold'}},
+  {id:'wins50',title:'50 ניצחונות',need:50,of:s=>s.wins},
+  {id:'goals25',title:'25 שערים',need:25,of:s=>s.goals},
   {id:'goals100',title:'מאה שערים',need:100,of:s=>s.goals},
-  {id:'run5',title:'חמישה שערים ברצף',need:5,of:s=>s.bestGoalRun,opens:{ball:'fire'}},
-  {id:'saves10',title:'עשר הצלות',need:10,of:s=>s.saves,opens:{ball:'ice'}},
+  {id:'goals250',title:'250 שערים',need:250,of:s=>s.goals},
+  {id:'run5',title:'חמישה שערים ברצף',need:5,of:s=>s.bestGoalRun},
+  {id:'run8',title:'שמונה שערים ברצף',need:8,of:s=>s.bestGoalRun},
+  {id:'saves10',title:'עשר הצלות',need:10,of:s=>s.saves},
   {id:'saves30',title:'30 הצלות',need:30,of:s=>s.saves},
-  {id:'shutout',title:'ניצחון בלי ספיגה',need:1,of:s=>s.shutouts,opens:{field:'golden'}},
+  {id:'shutout',title:'ניצחון בלי ספיגה',need:1,of:s=>s.shutouts},
+  {id:'shutout3',title:'שלושה ניצחונות בלי ספיגה',need:3,of:s=>s.shutouts,opens:{field:'golden'}},
   {id:'streak3',title:'שלושה ניצחונות ברצף',need:3,of:s=>s.bestStreak},
-  {id:'daily3',title:'שלושה ימים ברצף באתגר היומי',need:3,of:daily,opens:{field:'mist'}},
-  {id:'daily7',title:'שבוע ברצף באתגר היומי',need:7,of:daily},
-  {id:'daily5',title:'אתגר יומי מושלם: 5 מתוך 5',need:5,of:s=>s.daily?.best||0},
-  {id:'surv5',title:'הישרדות: חמישה שערים',need:5,of:s=>s.survBest,opens:{field:'rain'}},
-  {id:'surv10',title:'הישרדות: עשרה שערים',need:10,of:s=>s.survBest},
+  {id:'streak5',title:'חמישה ניצחונות ברצף',need:5,of:s=>s.bestStreak},
+  {id:'daily3',title:'שלושה ימים ברצף באתגר היומי',need:3,of:dailyStreak,opens:{field:'mist'}},
+  {id:'daily5',title:'חמישה ימים ברצף באתגר היומי',need:5,of:dailyStreak,opens:{ball:'ice'}},
+  {id:'daily7',title:'שבוע ברצף באתגר היומי',need:7,of:dailyStreak},
+  {id:'daily10',title:'אתגר יומי מושלם: 10 מתוך 10',need:10,of:s=>s.daily?.best||0},
+  {id:'prac3',title:'שלושה ימים ברצף בתרגול היומי',need:3,of:pracStreak,opens:{field:'dusk'}},
+  {id:'prac5',title:'חמישה ימים ברצף בתרגול היומי',need:5,of:pracStreak,opens:{ball:'retro'}},
+  {id:'prac7',title:'שבוע ברצף בתרגול היומי',need:7,of:pracStreak},
   {id:'sniper',title:'צלף: חמישה בולים בסבב תרגול אחד',need:5,of:s=>s.pracBestBulls},
+  {id:'sniper10',title:'צלף על: עשרה בולים בסבב אחד',need:10,of:s=>s.pracBestBulls},
+  {id:'surv5',title:'הישרדות: חמישה שערים',need:5,of:s=>s.survBest},
+  {id:'surv7',title:'הישרדות: שבעה שערים',need:7,of:s=>s.survBest,opens:{field:'rain'}},
+  {id:'surv10',title:'הישרדות: עשרה שערים',need:10,of:s=>s.survBest,opens:{ball:'fire'}},
+  {id:'surv15',title:'הישרדות: חמישה עשר שערים',need:15,of:s=>s.survBest},
   {id:'cup1',title:'השתתפת בליגת חברים',need:1,of:s=>s.cupPlayed},
   {id:'champion',title:'אלוף: זכית בגביע או בליגה',need:1,of:s=>s.tourWins+s.cupWins,opens:{ball:'champ'}}];
 export const ballById=id=>BALLS.find(b=>b.id===id)||BALLS[0];
@@ -49,3 +63,10 @@ export const freshMedals=(st,seen)=>medalsOf(st).filter(m=>m.done&&!seen.include
 export function parseSeen(raw){try{const a=JSON.parse(raw||'[]');return Array.isArray(a)?a.filter(x=>MEDALS.some(m=>m.id===x)):[]}catch(e){return[]}}
 /** the saved choice, kept only if it is still open (stats can be reset) */
 export function parseLook(raw,own){let o={};try{o=JSON.parse(raw||'{}')||{}}catch(e){}return {ball:own.balls.has(o.ball)?o.ball:'classic',field:own.fields.has(o.field)?o.field:'auto'}}
+/** prizes are told once, with a reveal: the key of a prize is "ball:retro" or "field:dusk" */
+export const prizeKey=(kind,id)=>kind+':'+id;
+export const allPrizes=own=>[...[...own.balls].filter(id=>!FREE.balls.includes(id)).map(id=>prizeKey('ball',id)),...[...own.fields].filter(id=>!FREE.fields.includes(id)).map(id=>prizeKey('field',id))];
+/** the prizes that are open and were not shown to the player yet, in the order of the medals */
+export function pendingPrizes(own,revealed){const open=new Set(allPrizes(own));return MEDALS.filter(m=>m.opens).map(m=>m.opens.ball?prizeKey('ball',m.opens.ball):prizeKey('field',m.opens.field)).filter(k=>open.has(k)&&!revealed.includes(k))}
+/** null means "never stored": everything that is open then counts as already shown (a player who had prizes before this existed gets no flood of pop-ups) */
+export function parseRevealed(raw,own){if(raw==null)return allPrizes(own);try{const a=JSON.parse(raw);return Array.isArray(a)?a.filter(x=>typeof x==='string'&&/^(ball|field):\w+$/.test(x)):allPrizes(own)}catch(e){return allPrizes(own)}}

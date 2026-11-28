@@ -41,7 +41,15 @@ test('the home tiles: every mode has its real artwork, a Hebrew name and an Engl
   const modes=TILES.map(t=>t.mode).sort();assert.deepEqual(modes,['cabinet','cup','daily','king','prac','settings','stats','surv','tour']);
   for(const t of TILES){assert.ok(/[א-ת]/.test(t.he)&&/^[A-Z ]+$/.test(t.en),t.mode);const f=new URL(`assets/tiles/${t.img}.webp`,root);assert.ok(fs.statSync(f).size>5000&&fs.statSync(f).size<60000,t.img+' is real artwork, lightweight');assert.ok(SIZES[t.img])}
   const html=tilesHtml(p=>'assets/'+p);assert.equal((html.match(/<button/g)||[]).length,9);assert.ok(!/<svg/.test(html),'no vector stand-ins: the tiles are the supplied pictures');assert.equal((html.match(/<img /g)||[]).length,9);assert.ok(html.includes('data-mode="surv"'),'survival is kept');
-  assert.ok(/aria-label="תרגול · PRACTICE"/.test(html));
+  assert.ok(/aria-label="תרגול יומי · DAILY PRACTICE"/.test(html));assert.ok(/aria-label="אתגר יומי · DAILY CHALLENGE"/.test(html));
+});
+test('the daily tiles turn green and shut when done today; the cabinet blinks while a prize waits; nothing else changes',()=>{
+  const plain=tilesHtml(p=>'assets/'+p),st=tilesHtml(p=>'assets/'+p,{done:new Set(['daily','prac']),pulse:new Set(['cabinet'])});
+  const tile=(h,m)=>h.match(new RegExp('<button[^>]*data-mode="'+m+'"[\\s\\S]*?</button>'))[0];
+  for(const m of ['daily','prac']){const t=tile(st,m);assert.match(t,/class="mtile done"/);assert.match(t,/aria-disabled="true"/);assert.match(t,/class="tk"/);assert.match(t,/חוזרים מחר/);assert.ok(!tile(plain,m).includes('class="tk"'))}
+  const c=tile(st,'cabinet');assert.match(c,/class="mtile pulse"/);assert.match(c,/class="tn"/);assert.match(c,/חדש/);assert.ok(!/aria-disabled/.test(c),'the cabinet stays open');
+  assert.equal(tile(st,'surv'),tile(plain,'surv'),'a tile with no news is unchanged');
+  assert.ok(!tile(tilesHtml(p=>p,{done:new Set(['daily']),pulse:new Set(['daily'])}),'daily').includes('pulse'),'a finished tile does not blink');
 });
 
 test('the tile art has transparent corners (it sits over a video) and the trophy sprite exists',()=>{

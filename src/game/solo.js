@@ -1,9 +1,10 @@
-// The solo modes: survival (kick until the first miss, the keeper gets better with every goal) and the daily challenge (five
+// The solo modes: survival (kick until the first miss, the keeper gets better with every goal) and the daily challenge (ten
 // kicks against the same keeper and the same dice for everybody that day). Always me kicking, the computer in goal; every kick
 // goes through the same resolveKick() as the duel.
 import {resolveKick,aiDive,makeRng,resultWord,overTheBar,makeCallBag,clamp,leftFooted,moodOf} from '../core/rules.js';
 import {kitsFor,shirtName} from '../data/catalog.js';
 import {SESSION,KEEPER_STAYS,pickTargets,scoreKick,summarize} from '../core/practice.js';
+import {DAILY_KICKS,DAILY_PASS,canStillPass} from '../core/stats.js';
 const sleep=(ms,signal)=>new Promise((res,rej)=>{if(signal?.aborted)return rej(Object.assign(new Error('aborted'),{name:'AbortError'}));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);res()},ms);const stop=()=>{clearTimeout(t);rej(Object.assign(new Error('aborted'),{name:'AbortError'}))};signal?.addEventListener('abort',stop,{once:true})});
 const aborted=()=>Object.assign(new Error('aborted'),{name:'AbortError'});
 const callBag=makeCallBag();
@@ -34,14 +35,17 @@ export async function runSurvival({arena,audio,sides,hud,signal,best=0}){
     await sleep(r.out==='goal'?650:900,signal);if(r.out!=='goal')break}
   return {goals:marks.filter(Boolean).length,marks}}
 
-/** Daily: five kicks, the keeper and the dice fixed by the date. Returns {goals, marks}. */
-export async function runDaily({arena,audio,sides,hud,signal,key}){
-  const A=sides.a,B=sides.b,diveRng=makeRng('daily:'+key+':d'),marks=[];hud.solo({marks,best:0,label:'אתגר יומי',total:5});
-  for(let n=0;n<5;n++){const taker=A.order[n%A.order.length],keeper=B.keeper;
-    const r=await soloKick({arena,audio,hud,T:A,G:B,taker,keeper,n,seed:'daily:'+key+':'+n,diveRng,pressure:n===4?1:0,signal,fake:{kicks:{a:[],b:[]},log:[],winner:null,first:'a'}});
+/** Daily: ten kicks, the keeper and the dice fixed by the date; eight goals pass the day. When the pass mark can no longer be reached the run ends
+ *  at once (the player starts again from the first kick). Returns {goals, marks, kicks, need, ended}. */
+export async function runDaily({arena,audio,sides,hud,signal,key,kicks=DAILY_KICKS,need=DAILY_PASS}){
+  const A=sides.a,B=sides.b,diveRng=makeRng('daily:'+key+':d'),marks=[];let goals=0;hud.solo({marks,best:0,label:'אתגר יומי',total:kicks});
+  for(let n=0;n<kicks;n++){const taker=A.order[n%A.order.length],keeper=B.keeper;
+    const r=await soloKick({arena,audio,hud,T:A,G:B,taker,keeper,n,seed:'daily:'+key+':'+n,diveRng,pressure:n>=kicks-2?1:0,signal,fake:{kicks:{a:[],b:[]},log:[],winner:null,first:'a'}});
     hud.last&&hud.last({turn:{k:n},result:r,iKick:true});
-    marks.push(r.out==='goal'?1:0);hud.solo({marks,best:0,label:'אתגר יומי',total:5});await sleep(n===4?500:800,signal)}
-  return {goals:marks.reduce((t,v)=>t+v,0),marks}}
+    marks.push(r.out==='goal'?1:0);if(r.out==='goal')goals++;hud.solo({marks,best:0,label:'אתגר יומי',total:kicks});
+    if(!canStillPass(goals,n+1,kicks,need)){await sleep(900,signal);break}
+    await sleep(n===kicks-1?500:800,signal)}
+  return {goals,marks,kicks,need,ended:marks.length<kicks}}
 
 /** Practice: ten kicks at a marked spot, the keeper standing in the middle. Each kick is told by how far the ball landed from the spot. */
 export async function runPractice({arena,audio,sides,hud,signal,seed=Math.floor(Math.random()*2**32).toString(16)}){

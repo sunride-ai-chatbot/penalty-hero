@@ -1,19 +1,28 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {BALLS,FIELDS,MEDALS,medalsOf,ownedOf,freshMedals,parseSeen,parseLook,askOf,prizeName,ballById,fieldById} from '../src/core/rewards.js';
+import {BALLS,FIELDS,MEDALS,medalsOf,ownedOf,freshMedals,parseSeen,parseLook,askOf,prizeName,ballById,fieldById,pendingPrizes,allPrizes,parseRevealed,prizeKey} from '../src/core/rewards.js';
 import {emptyStats,parseStats,recordKick,recordDuel,recordDaily,recordCup,recordSurvival,recordTournament} from '../src/core/stats.js';
 test('a new player has the classic ball and the two free stadiums, and no medal',()=>{const s=emptyStats(),o=ownedOf(s);assert.deepEqual([...o.balls],['classic']);assert.deepEqual([...o.fields].sort(),['auto','night']);assert.equal(medalsOf(s).filter(m=>m.done).length,0)});
 test('every prize but the free ones is opened by exactly one medal, and every medal prize exists',()=>{const balls=MEDALS.filter(m=>m.opens?.ball).map(m=>m.opens.ball),fields=MEDALS.filter(m=>m.opens?.field).map(m=>m.opens.field);
   assert.equal(new Set(balls).size,balls.length);assert.equal(new Set(fields).size,fields.length);
   for(const b of BALLS.slice(1))assert.ok(balls.includes(b.id),'a ball nobody can win: '+b.id);for(const f of FIELDS.filter(f=>!['auto','night'].includes(f.id)))assert.ok(fields.includes(f.id),'a field nobody can win: '+f.id);
   for(const id of balls)assert.ok(BALLS.some(b=>b.id===id));for(const id of fields)assert.ok(FIELDS.some(f=>f.id===id));assert.equal(new Set(MEDALS.map(m=>m.id)).size,MEDALS.length)});
-test('medals follow the stats: progress is capped at the goal, a done medal opens its prize',()=>{const s=emptyStats();s.wins=3;s.goals=40;s.saves=9;const m=Object.fromEntries(medalsOf(s).map(m=>[m.id,m]));
-  assert.equal(m.wins3.done,true);assert.equal(m.wins10.done,false);assert.equal(m.wins10.value,3);assert.equal(+m.wins10.pct.toFixed(2),.3);assert.equal(m.goals25.value,25);assert.equal(m.saves10.done,false);
-  const o=ownedOf(s);assert.ok(o.balls.has('neon')&&o.balls.has('retro')&&!o.balls.has('ice'));assert.ok(o.fields.has('dusk')&&!o.fields.has('rain'))});
-test('only medals not announced yet are fresh',()=>{const s=emptyStats();s.wins=3;assert.deepEqual(freshMedals(s,[]).map(m=>m.id),['wins1','wins3']);assert.deepEqual(freshMedals(s,['wins1']).map(m=>m.id),['wins3']);assert.deepEqual(freshMedals(s,['wins1','wins3']),[])});
+test('medals follow the stats: progress is capped at the goal, a done medal opens its prize',()=>{const s=emptyStats();s.wins=5;s.goals=40;s.saves=9;s.prac.bestStreak=3;const m=Object.fromEntries(medalsOf(s).map(m=>[m.id,m]));
+  assert.equal(m.wins5.done,true);assert.equal(m.wins10.done,false);assert.equal(m.wins10.value,5);assert.equal(+m.wins10.pct.toFixed(2),.5);assert.equal(m.goals25.value,25);assert.equal(m.saves10.done,false);
+  const o=ownedOf(s);assert.ok(o.balls.has('neon')&&!o.balls.has('gold')&&!o.balls.has('retro')&&!o.balls.has('ice'),'the balls are hard to get');assert.ok(o.fields.has('dusk')&&!o.fields.has('rain'))});
+test('the retro ball asks for five days of daily practice in a row, the ice ball for five days of the daily challenge in a row',()=>{
+  const s=emptyStats();s.prac.bestStreak=4;s.daily.bestStreak=4;let o=ownedOf(s);assert.ok(!o.balls.has('retro')&&!o.balls.has('ice'));
+  s.prac.bestStreak=5;o=ownedOf(s);assert.ok(o.balls.has('retro')&&!o.balls.has('ice'));s.daily.streak=5;o=ownedOf(s);assert.ok(o.balls.has('ice'),'the running streak counts too');
+  assert.equal(askOf('ball','retro'),'חמישה ימים ברצף בתרגול היומי');assert.equal(askOf('ball','ice'),'חמישה ימים ברצף באתגר היומי')});
+test('prizes are told once: what is open and not shown is pending; the first time everything open counts as shown',()=>{
+  const s=emptyStats();s.wins=5;s.prac.bestStreak=5;const o=ownedOf(s);
+  assert.deepEqual(pendingPrizes(o,[]),['ball:neon','field:dusk','ball:retro']);assert.deepEqual(pendingPrizes(o,['ball:neon','ball:retro']),['field:dusk']);assert.deepEqual(pendingPrizes(o,allPrizes(o)),[]);
+  assert.deepEqual(parseRevealed(null,o).sort(),['ball:neon','ball:retro','field:dusk']);assert.deepEqual(parseRevealed('["ball:neon",5,"x"]',o),['ball:neon']);assert.deepEqual(parseRevealed('junk',o).sort(),['ball:neon','ball:retro','field:dusk']);assert.deepEqual(parseRevealed('[]',o),[]);
+  assert.equal(prizeKey('ball','x'),'ball:x')});
+test('only medals not announced yet are fresh',()=>{const s=emptyStats();s.wins=5;assert.deepEqual(freshMedals(s,[]).map(m=>m.id),['wins1','wins5']);assert.deepEqual(freshMedals(s,['wins1']).map(m=>m.id),['wins5']);assert.deepEqual(freshMedals(s,['wins1','wins5']),[])});
 test('seen and look from storage: garbage is ignored, a prize that is no longer open falls back',()=>{assert.deepEqual(parseSeen('nope'),[]);assert.deepEqual(parseSeen('["wins1","zzz",5]'),['wins1']);
-  const s=emptyStats();s.wins=10;const o=ownedOf(s);assert.deepEqual(parseLook('{"ball":"gold","field":"dusk"}',o),{ball:'gold',field:'dusk'});assert.deepEqual(parseLook('{"ball":"fire","field":"rain"}',o),{ball:'classic',field:'auto'});assert.deepEqual(parseLook('x',o),{ball:'classic',field:'auto'});assert.deepEqual(parseLook(null,o),{ball:'classic',field:'auto'})});
-test('the words: what a prize asks for, and what a medal opens',()=>{assert.equal(askOf('ball','gold'),'עשרה ניצחונות');assert.equal(askOf('field','rain'),'הישרדות: חמישה שערים');assert.equal(askOf('ball','classic'),'');
-  assert.equal(prizeName(MEDALS.find(m=>m.id==='wins1')),'כדור ניאון');assert.equal(prizeName(MEDALS.find(m=>m.id==='shutout')),'אצטדיון שקיעה זהובה');assert.equal(prizeName(MEDALS.find(m=>m.id==='wins25')),'');assert.equal(ballById('x').id,'classic');assert.equal(fieldById('x').id,'auto')});
+  const s=emptyStats();s.wins=25;s.prac.bestStreak=3;const o=ownedOf(s);assert.deepEqual(parseLook('{"ball":"gold","field":"dusk"}',o),{ball:'gold',field:'dusk'});assert.deepEqual(parseLook('{"ball":"fire","field":"rain"}',o),{ball:'classic',field:'auto'});assert.deepEqual(parseLook('x',o),{ball:'classic',field:'auto'});assert.deepEqual(parseLook(null,o),{ball:'classic',field:'auto'})});
+test('the words: what a prize asks for, and what a medal opens',()=>{assert.equal(askOf('ball','gold'),'25 ניצחונות');assert.equal(askOf('field','rain'),'הישרדות: שבעה שערים');assert.equal(askOf('ball','classic'),'');
+  assert.equal(prizeName(MEDALS.find(m=>m.id==='wins5')),'כדור ניאון');assert.equal(prizeName(MEDALS.find(m=>m.id==='shutout3')),'אצטדיון שקיעה זהובה');assert.equal(prizeName(MEDALS.find(m=>m.id==='wins10')),'');assert.equal(ballById('x').id,'classic');assert.equal(fieldById('x').id,'auto')});
 test('stats: a run of goals, a shutout, a cup, the best daily streak; and old saved stats still load',()=>{const s=emptyStats();
   for(const how of ['goal','goal','goal','miss','goal'])recordKick(s,{iKick:true,how});assert.equal(s.bestGoalRun,3);assert.equal(s.goalRun,1);recordKick(s,{iKick:false,how:'save'});assert.equal(s.goalRun,1,'keeping does not break a run of goals');
   recordDuel(s,{won:true,conceded:0});assert.equal(s.shutouts,1);assert.equal(s.goalRun,0,'a new duel starts a new run');recordDuel(s,{won:true,conceded:2});assert.equal(s.shutouts,1);recordDuel(s,{won:false,conceded:0});assert.equal(s.shutouts,1,'a loss is no shutout');

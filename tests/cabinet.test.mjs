@@ -24,35 +24,52 @@ function draw(stats,look,tab){
 const items=html=>[...html.matchAll(/<button type="button" class="cab-item([^"]*)" data-kind="(\w+)" data-id="(\w+)" aria-pressed="(\w+)">(.*?)<\/button>/g)].map(m=>({cls:m[1],kind:m[2],id:m[3],pressed:m[4],inner:m[5]}));
 
 test('balls: the chosen one has the check, the locked ones the padlock and their original requirement; the rest are plain',()=>{
-  const {html}=draw({wins:3,goals:25},{ball:'neon',field:'auto'},'balls');const it=items(html);
+  const {html}=draw({wins:5,prac:{...emptyStats().prac,bestStreak:5}},{ball:'neon',field:'auto'},'balls');const it=items(html);
   assert.deepEqual(it.map(x=>x.id),BALLS.map(b=>b.id));assert.ok(it.every(x=>x.kind==='ball'));
   const by=id=>it.find(x=>x.id===id);
   assert.equal(by('neon').pressed,'true');assert.ok(by('neon').cls.includes(' on')&&by('neon').inner.includes('cab-tick')&&by('neon').inner.includes('נבחר'));
   assert.equal(it.filter(x=>x.pressed==='true').length,1);
-  for(const id of ['gold','fire','ice','champ']){assert.ok(by(id).cls.includes('lock'),id);assert.ok(by(id).inner.includes(askOf('ball',id)),id+' shows what opens it');assert.ok(by(id).inner.includes('נעול'),'announced as locked to a screen reader')}
-  assert.match(by('gold').inner,/עשרה ניצחונות/);assert.match(by('champ').inner,/אלוף: זכית בגביע או בליגה/);
+  for(const id of ['gold','fire','ice','champ']){assert.ok(by(id).cls.includes('lock'),id);assert.ok(by(id).inner.includes(askOf('ball',id)),id+' shows what opens it');assert.ok(by(id).inner.includes('נעול'),'announced as locked to a screen reader');
+    assert.ok(by(id).inner.includes('<strong>???</strong>')&&!by(id).inner.includes(BALLS.find(b=>b.id===id).name),id+' is only a shadow: its name is hidden')}
+  assert.match(by('gold').inner,/25 ניצחונות/);assert.match(by('ice').inner,/חמישה ימים ברצף באתגר היומי/);assert.match(by('champ').inner,/אלוף: זכית בגביע או בליגה/);
   for(const id of ['classic','retro']){assert.ok(!by(id).cls.includes('lock'));assert.ok(by(id).inner.includes('לבחירה'))}
   for(const x of it)assert.ok(x.inner.includes(`/assets/cabinet/balls/${x.id}.webp`)&&x.inner.includes('<strong>'),x.id+' picture and live name');
+  for(const id of ['classic','neon','retro'])assert.ok(by(id).inner.includes(BALLS.find(b=>b.id===id).name),id+' shows its name once it is open');
   assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(html.replace(/<main[\s\S]*?<\/main>/,m=>m)),'no emoji stands in for artwork');
-  assert.match(html,/<img class="cab-logo"/);assert.equal((html.match(/class="laurel"/g)||[]).length,2);assert.match(html,/3 מדליות מתוך 19|\d+ מדליות מתוך 19/);
+  assert.match(html,/<img class="cab-logo"/);assert.equal((html.match(/class="laurel"/g)||[]).length,2);assert.match(html,new RegExp('מדליות מתוך '+MEDALS.length));
 });
 
 test('stadiums: the same states, "לפי הקבוצה" keeps its note, and a locked field shows its original requirement',()=>{
-  const {html}=draw({survBest:5},{ball:'classic',field:'rain'},'fields');const it=items(html);
+  const {html}=draw({survBest:7},{ball:'classic',field:'rain'},'fields');const it=items(html);
   assert.deepEqual(it.map(x=>x.id),FIELDS.map(f=>f.id));
   const by=id=>it.find(x=>x.id===id);
   assert.equal(by('rain').pressed,'true');assert.ok(by('auto').inner.includes('לבחירה')&&by('night').inner.includes('לבחירה'));
-  assert.match(by('mist').inner,/שלושה ימים ברצף באתגר היומי/);assert.match(by('golden').inner,/ניצחון בלי ספיגה/);assert.match(by('dusk').inner,/שלושה ניצחונות/);
+  assert.match(by('mist').inner,/שלושה ימים ברצף באתגר היומי/);assert.match(by('golden').inner,/שלושה ניצחונות בלי ספיגה/);assert.match(by('dusk').inner,/שלושה ימים ברצף בתרגול היומי/);
   assert.match(html,/״לפי הקבוצה״: לכל קבוצה הלילה שלה, כמו קודם\./);
   for(const x of it)assert.ok(x.inner.includes(`/assets/cabinet/stadiums/${x.id}.webp`));
 });
 
 test('the medals tab is unchanged: every medal with its progress, the prize it opens, and the count',()=>{
-  const {html}=draw({wins:12},{ball:'classic',field:'auto'},'medals');
-  assert.equal((html.match(/class="medal/g)||[]).length,MEDALS.length);assert.match(html,/ניצחון ראשון/);assert.match(html,/פרס: כדור זהב/);assert.match(html,/10\/10/);assert.ok(!html.includes('cab-item'));
+  const {html}=draw({wins:25},{ball:'classic',field:'auto'},'medals');
+  assert.equal((html.match(/class="medal/g)||[]).length,MEDALS.length);assert.match(html,/ניצחון ראשון/);assert.match(html,/פרס: כדור זהב/);assert.match(html,/פרס: \?\?\?/,'a prize that is not open is a question mark');assert.ok(!html.includes('כדור קרח'));assert.match(html,/10\/10/);assert.ok(!html.includes('cab-item'));
 });
 
 test('a saved choice that is not open any more falls back; open prizes are kept',()=>{
   assert.equal(draw({},{ball:'gold',field:'rain'},'balls').look.ball,'classic');assert.equal(draw({},{ball:'gold',field:'rain'},'balls').look.field,'auto');
-  assert.equal(draw({wins:10},{ball:'gold',field:'night'},'balls').look.ball,'gold');
+  assert.equal(draw({wins:25},{ball:'gold',field:'night'},'balls').look.ball,'gold');
+});
+
+test('a prize that is open but was not shown yet is still a shadow, and the cabinet knows it is waiting',()=>{
+  let html='';const store={m:{look:'{}',revealed:'[]'},get(k){return this.m[k]??null},set(k,v){this.m[k]=v}};
+  const C={S:{stats:{...emptyStats(),wins:5}},show:(n,h)=>{html=h},top:(t,b,sub)=>`<header class="top"><div><h1>${t}</h1><p>${sub}</p></div></header>`,store,intro(){},toast(){},asset:p=>'/assets/'+p};
+  const cab=cabinetFeature(C);assert.deepEqual(cab.pending(),['ball:neon']);assert.equal(cab.shown('ball','neon'),false);cab.screen('balls');
+  const neon=items(html).find(x=>x.id==='neon');assert.ok(neon.cls.includes('lock')&&neon.inner.includes('<strong>???</strong>'),'still hidden until the reveal');
+  assert.doesNotMatch(cab.lines([{id:'wins5',title:'חמישה ניצחונות',opens:{ball:'neon'}}]).join(' '),/ניאון/,'the news does not spoil the prize');
+});
+test('a player who had prizes before the reveal existed gets none of them as news; a reset starts the count again',()=>{
+  const store={m:{},get(k){return this.m[k]??null},set(k,v){this.m[k]=v}};
+  const C={S:{stats:{...emptyStats(),wins:25}},show(){},top:()=>'',store,intro(){},toast(){},asset:p=>p};
+  const cab=cabinetFeature(C);assert.deepEqual(cab.pending(),[],'open prizes count as shown the first time');assert.deepEqual(JSON.parse(store.m.revealed).sort(),['ball:gold','ball:neon']);
+  C.S.stats.wins=50;C.S.stats.prac={...emptyStats().prac,bestStreak:5};assert.deepEqual(cab.pending(),['field:dusk','ball:retro'],'what opens after that is news, in the order of the medals');
+  cab.reset();assert.deepEqual(JSON.parse(store.m.revealed),[]);
 });

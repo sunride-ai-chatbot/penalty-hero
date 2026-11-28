@@ -39,14 +39,25 @@ test('balls: the chosen one has the check, the locked ones the padlock and their
   assert.match(html,/<img class="cab-logo" src="[^"]*cabinet\/medals\/logo\.webp"/);assert.match(html,/<div class="cab-plate"><h1><span>ארון גביעים<\/span><\/h1><\/div>/);assert.match(html,/cabinet\/medals\/showcase\.webp/);assert.ok(!html.includes('laurel'),'the old laurel header is gone');assert.match(html,new RegExp('מדליות מתוך '+MEDALS.length));
 });
 
-test('stadiums: the same states, "לפי הקבוצה" keeps its note, and a locked field shows its original requirement',()=>{
+test('stadiums: the same states, "מגרש הקבוצה" keeps its note, and a locked field shows its original requirement',()=>{
   const {html}=draw({survBest:7},{ball:'classic',field:'rain'},'fields');const it=items(html);
   assert.deepEqual(it.map(x=>x.id),FIELDS.map(f=>f.id));
   const by=id=>it.find(x=>x.id===id);
   assert.equal(by('rain').pressed,'true');assert.ok(by('auto').inner.includes('לבחירה')&&by('night').inner.includes('לבחירה'));
   assert.match(by('mist').inner,/שלושה ימים ברצף באתגר היומי/);assert.match(by('golden').inner,/שלושה ניצחונות בלי ספיגה/);assert.match(by('dusk').inner,/שלושה ימים ברצף בתרגול היומי/);
-  assert.match(html,/״לפי הקבוצה״: לכל קבוצה הלילה שלה, כמו קודם\./);
+  assert.match(html,/״מגרש הקבוצה״: לכל קבוצה הלילה שלה, כמו קודם\./);
   for(const x of it)assert.ok(x.inner.includes(`/assets/cabinet/stadiums/${x.id}.webp`));
+  /* every open stadium says what it is, in words: "מגרש הערפל", "המגרש הגשום"; a locked one stays a secret */
+  assert.match(by('rain').inner,/<strong>המגרש הגשום<\/strong>/);assert.match(by('night').inner,/<strong>מגרש הלילה<\/strong>/);assert.match(by('auto').inner,/<strong>מגרש הקבוצה<\/strong>/);
+  assert.match(by('mist').inner,/<strong>\?\?\?<\/strong>/);assert.ok(!by('mist').inner.includes('מגרש הערפל'));
+  const all=draw({daily:{bestStreak:3,streak:3},shutouts:3,prac:{bestStreak:3,streak:3},survBest:7},{ball:'classic',field:'auto'},'fields').html;
+  for(const t of ['מגרש הערפל','המגרש הגשום','מגרש השקיעה הזהובה','מגרש בין ערביים'])assert.ok(all.includes('<strong>'+t+'</strong>'),t);
+});
+test('the cards keep their name plates: the title plate of the header is a separate style, and the chosen card is neon green',()=>{
+  const css=fs.readFileSync(new URL('../src/premium.css',import.meta.url),'utf8');
+  assert.ok(/\n\.cabh \.cab-plate\{position:absolute/.test(css)&&!/\n\.cab-plate\{position:absolute/.test(css),'the header plate is scoped to the header, so it cannot move the name plate of a card');
+  const on=css.match(/\n\.cab-item\.on\{[^\n]*/)[0];assert.ok(on.includes('#26e076')&&on.includes('38,224,118')&&!/#ffc83c|255,186,48/.test(on),'the chosen card is framed in neon green, not gold');
+  const onPlate=css.match(/\n\.cab-item\.on \.cab-plate\{[^\n]*/)[0];assert.ok(onPlate.includes('#26e076')&&!/#ffc83c/.test(onPlate));
 });
 
 test('the medals tab: every medal with its own badge, progress bar, prize and the count',()=>{

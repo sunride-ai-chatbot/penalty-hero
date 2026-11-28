@@ -10,8 +10,8 @@ export const BALLS=[
   {id:'champ',name:'אלופים',skin:{base:'#f8f3df',patch:'#c9a227',line:'#6a1b9a',rough:.4,metal:.35,glow:.1}}];
 /** the look of the stadium; "auto" keeps the old way: each club's ground has its own night */
 export const FIELDS=[
-  {id:'auto',name:'לפי הקבוצה',swatch:['#0a111c','#3a5a7a']},{id:'night',name:'לילה',swatch:['#070c15','#3a5a7a']},{id:'dusk',name:'בין ערביים',swatch:['#1a1223','#ff9a62']},
-  {id:'mist',name:'ערפל',swatch:['#0e1620','#8aa6bf']},{id:'golden',name:'שקיעה זהובה',swatch:['#3b2410','#ffc27a']},{id:'rain',name:'גשם',swatch:['#0a0f16','#6f8aa6']}];
+  {id:'auto',name:'לפי הקבוצה',title:'מגרש הקבוצה',swatch:['#0a111c','#3a5a7a']},{id:'night',name:'לילה',title:'מגרש הלילה',swatch:['#070c15','#3a5a7a']},{id:'dusk',name:'בין ערביים',title:'מגרש בין ערביים',swatch:['#1a1223','#ff9a62']},
+  {id:'mist',name:'ערפל',title:'מגרש הערפל',swatch:['#0e1620','#8aa6bf']},{id:'golden',name:'שקיעה זהובה',title:'מגרש השקיעה הזהובה',swatch:['#3b2410','#ffc27a']},{id:'rain',name:'גשם',title:'המגרש הגשום',swatch:['#0a0f16','#6f8aa6']}];
 const FREE={balls:['classic'],fields:['auto','night']};
 const dailyStreak=st=>Math.max(st.daily?.bestStreak||0,st.daily?.streak||0);
 const pracStreak=st=>Math.max(st.prac?.bestStreak||0,st.prac?.streak||0);
@@ -57,7 +57,7 @@ export function medalsOf(st){return MEDALS.map(m=>{const value=Math.max(0,Math.f
 export function ownedOf(st){const balls=new Set(FREE.balls),fields=new Set(FREE.fields);for(const m of medalsOf(st))if(m.done&&m.opens){if(m.opens.ball)balls.add(m.opens.ball);if(m.opens.field)fields.add(m.opens.field)}return {balls,fields}}
 /** what the medal that opens this prize asks for, in words */
 export const askOf=(kind,id)=>{const m=MEDALS.find(m=>m.opens&&m.opens[kind]===id);return m?m.title:''};
-export const prizeName=m=>m.opens?(m.opens.ball?'כדור '+ballById(m.opens.ball).name:'אצטדיון '+fieldById(m.opens.field).name):'';
+export const prizeName=m=>m.opens?(m.opens.ball?'כדור '+ballById(m.opens.ball).name:fieldById(m.opens.field).title):'';
 /** the medals earned that the player was not told about yet */
 export const freshMedals=(st,seen)=>medalsOf(st).filter(m=>m.done&&!seen.includes(m.id));
 export function parseSeen(raw){try{const a=JSON.parse(raw||'[]');return Array.isArray(a)?a.filter(x=>MEDALS.some(m=>m.id===x)):[]}catch(e){return[]}}

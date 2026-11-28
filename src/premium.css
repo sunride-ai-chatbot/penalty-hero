@@ -119,18 +119,19 @@ button{-webkit-tap-highlight-color:transparent}
 #app[data-screen=cabinet] .cab-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
 .cab-item{position:relative;display:flex;flex-direction:column;width:100%;padding:0;overflow:hidden;border:1.5px solid transparent;border-radius:17px;background:linear-gradient(#07090d,#07090d) padding-box,var(--gb) border-box;color:#fff;font:inherit;text-align:center;cursor:pointer;box-shadow:0 8px 16px rgba(0,0,0,.55);transition:transform .12s,box-shadow .2s}
 .cab-item:active{transform:scale(.985)}
-.cab-item:focus-visible{outline:2px solid #fff3bd;outline-offset:3px}
+.cab-item:focus-visible{outline:2px solid #7df2ae;outline-offset:3px}
 .cab-art{display:block;aspect-ratio:1.93;overflow:hidden;background:#05070b}
 .cab-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
 .cab-plate{position:relative;z-index:1;flex:1;display:grid;align-content:center;justify-items:center;gap:1px;margin:-5px 6px 6px;padding:5px 8px 6px;min-height:46px;border:1.3px solid transparent;border-radius:14px;background:linear-gradient(180deg,rgba(19,21,27,.97),rgba(6,7,10,.98)) padding-box,var(--gb) border-box;box-shadow:inset 0 1px 0 rgba(255,236,170,.1)}
 .cab-item strong{font-size:clamp(15px,4.4vw,18px);font-weight:900;line-height:1.15;color:#fff}
 .cab-item small{display:flex;align-items:center;justify-content:center;gap:5px;max-width:100%;font-size:clamp(11.5px,3.3vw,13px);font-weight:500;line-height:1.25;color:#cdb784}
 .cab-item small .gi{width:15px;height:15px}.cab-item.lock small .gi{width:16px;height:16px}
-.cab-item.on{border-width:2px;background:linear-gradient(#07090d,#07090d) padding-box,linear-gradient(180deg,#fff3b8,#ffc83c 48%,#f0a91c) border-box;box-shadow:0 0 0 1px rgba(255,214,102,.5),0 0 22px 3px rgba(255,186,48,.55),0 10px 20px rgba(0,0,0,.6)}
-.cab-item.on .cab-plate{background:linear-gradient(180deg,rgba(34,26,10,.97),rgba(10,8,4,.98)) padding-box,linear-gradient(180deg,#fff3b8,#ffc83c 50%,#f0a91c) border-box;box-shadow:inset 0 0 14px rgba(255,190,50,.22)}
-.cab-item.on small{color:#ffd45e;font-weight:700}
+.cab-item.on{border-width:2px;background:linear-gradient(#07090d,#07090d) padding-box,linear-gradient(180deg,#9dffc8,#26e076 48%,#0fae52) border-box;box-shadow:0 0 0 1px rgba(46,224,122,.55),0 0 22px 3px rgba(38,224,118,.55),0 10px 20px rgba(0,0,0,.6)}
+.cab-item.on .cab-plate{background:linear-gradient(180deg,rgba(8,30,20,.97),rgba(3,10,7,.98)) padding-box,linear-gradient(180deg,#9dffc8,#26e076 48%,#0fae52) border-box;box-shadow:inset 0 0 14px rgba(38,224,118,.22)}
+.cab-item.on small{color:#7df2ae;font-weight:700}
 .cab-tick{position:absolute;inset-inline-start:11px;top:50%;transform:translateY(-50%);display:grid}
-.cab-tick .gi{width:26px;height:26px;stroke-width:2.6;filter:drop-shadow(0 0 6px rgba(255,200,60,.75))}
+.cab-tick{color:#3dea8a}
+.cab-tick .gi{width:26px;height:26px;stroke-width:2.6;filter:drop-shadow(0 0 6px rgba(46,224,122,.8))}
 .cab-item.lock .cab-art{position:relative}
 .cab-item.lock .cab-art img{filter:brightness(.15) saturate(.25) blur(.6px)}   /* what is not open yet is only a shadow */
 .cab-item.lock .cab-art::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(34px,11vw,52px);font-weight:900;color:rgba(214,197,150,.55);text-shadow:0 2px 10px rgba(0,0,0,.9)}
@@ -214,9 +215,9 @@ button{-webkit-tap-highlight-color:transparent}
 #app[data-screen=cabinet] .top.cabh .icon{position:fixed;z-index:8;top:calc(var(--sat) + 14px);width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:50%;border:1.6px solid #e0b038;color:#f6d36b;background:radial-gradient(circle at 36% 28%,#2c2518,#0b0a07);box-shadow:0 0 14px rgba(240,180,50,.38),0 3px 8px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.16)}
 #app[data-screen=cabinet] .top.cabh .icon.back{right:12px}#app[data-screen=cabinet] .top.cabh .icon.mute{left:12px}
 .cab-logo{position:absolute;left:50%;top:calc(var(--sat) + 2px);width:min(30vw,118px);height:auto;transform:translateX(-50%);filter:drop-shadow(0 8px 14px rgba(0,0,0,.65));z-index:3}
-.cab-plate{position:absolute;left:50%;top:calc(var(--sat) + 104px);width:min(68%,270px);height:46px;transform:translateX(-50%);clip-path:polygon(5% 0,95% 0,100% 100%,0 100%);background:linear-gradient(180deg,#f3f6fb 0%,#97a5bf 28%,#46526c 52%,#b7c3d8 100%);z-index:2;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
-.cab-plate h1{position:absolute;inset:2.5px;margin:0;display:grid;place-items:center;clip-path:polygon(5% 0,95% 0,100% 100%,0 100%);background:linear-gradient(180deg,#18223a 0%,#0a1020 55%,#04060d 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
-.cab-plate h1 span{font-size:clamp(25px,7.6vw,31px);font-weight:900;line-height:1;background:linear-gradient(180deg,#fff6c0 0%,#f9d04a 42%,#d79a16 72%,#b4770d 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1.5px 0 #4a2c02) drop-shadow(0 0 9px rgba(255,190,60,.35))}
+.cabh .cab-plate{position:absolute;left:50%;top:calc(var(--sat) + 104px);width:min(68%,270px);height:46px;transform:translateX(-50%);clip-path:polygon(5% 0,95% 0,100% 100%,0 100%);background:linear-gradient(180deg,#f3f6fb 0%,#97a5bf 28%,#46526c 52%,#b7c3d8 100%);z-index:2;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+.cabh .cab-plate h1{position:absolute;inset:2.5px;margin:0;display:grid;place-items:center;clip-path:polygon(5% 0,95% 0,100% 100%,0 100%);background:linear-gradient(180deg,#18223a 0%,#0a1020 55%,#04060d 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.cabh .cab-plate h1 span{font-size:clamp(25px,7.6vw,31px);font-weight:900;line-height:1;background:linear-gradient(180deg,#fff6c0 0%,#f9d04a 42%,#d79a16 72%,#b4770d 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1.5px 0 #4a2c02) drop-shadow(0 0 9px rgba(255,190,60,.35))}
 .cab-sub{position:absolute;left:0;right:0;top:calc(var(--sat) + 156px);margin:0;text-align:center;font-size:14px;font-weight:700;color:#f4f1ea;text-shadow:0 1px 6px #000,0 0 14px rgba(0,0,0,.85);z-index:2;white-space:nowrap}
 .dotsep{font-style:normal;margin:0 7px;color:#f6c533}
 .cab-case{position:absolute;left:0;right:0;bottom:0;z-index:1}

@@ -37,6 +37,8 @@ export function startApp(root,{audio,haptics=null}){
     const vis=()=>{if(!document.hidden&&(!lock||lock.released))ask()};document.addEventListener('visibilitychange',vis);ask();
     return()=>{off=true;document.removeEventListener('visibilitychange',vis);try{lock&&lock.release()}catch(e){}}};
   const nameOrDefault=()=>S.name||'שחקן';
+  /** who invites, as the friend reads it: the name and, in brackets, the club */
+  const inviter=()=>{const c=clubById(S.my);return c?`${nameOrDefault()} (${c.name})`:nameOrDefault()};
   const setName=v=>{S.name=cleanName(v);store.set('name',S.name)};
   const setInvite=code=>{S.invite=cleanCode(code);const u=new URL(location.href);u.searchParams.delete('pen');if(S.invite)u.searchParams.set('room',S.invite);else u.searchParams.delete('room');try{history.replaceState(history.state,'',u)}catch(e){}};
   const inviteLink=code=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',code);return u.href};
@@ -159,8 +161,8 @@ export function startApp(root,{audio,haptics=null}){
         <div class="card"><p class="code" aria-label="קוד החדר"><bdi dir="ltr">${code}</bdi></p><p class="note" role="status">${text}</p>
         ${host&&state!=='connecting'?`<button type="button" class="btn big" id="share">שתף קישור הזמנה</button><input class="linkbox" dir="ltr" readonly value="${esc(link)}" aria-label="קישור הזמנה">`:'<div class="spinner" aria-hidden="true"></div>'}</div></main>`,el=>{
         el.querySelector('[data-back]').onclick=()=>{closeRoom();if(host)setInvite('');lobby()};
-        el.querySelector('#share')?.addEventListener('click',async()=>{const data={title:'Penalty Hero',text:`${nameOrDefault()} מזמין אותך לדו־קרב פנדלים`,url:link};try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e&&e.name==='AbortError')return}
-          try{await navigator.clipboard.writeText(link);toast('הקישור הועתק')}catch(e){el.querySelector('.linkbox').select();toast('סמנו והעתיקו את הקישור')}})})};
+        el.querySelector('#share')?.addEventListener('click',async()=>{const data={title:'Penalty Hero',text:`${inviter()} מזמין אותך לדו־קרב פנדלים`,url:link};try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e&&e.name==='AbortError')return}
+          try{await navigator.clipboard.writeText(`${data.text} ${link}`);toast('ההזמנה הועתקה')}catch(e){el.querySelector('.linkbox').select();toast('סמנו והעתיקו את הקישור')}})})};
     S.room=createRoom({connect:S.transport.connect,code,host,me:mine,catalog:getCatalog().version+'/'+RULES_VERSION,
       resolveTeam:async id=>{const c=clubById(id);if(!c)return null;try{await loadSquad(c.id);return c.hash}catch(e){return null}},
       on:{state:s=>{if(s==='alone'&&R.ended)R.ended.alone();else if(s!=='play'&&s!=='over')paint(s)},
@@ -301,7 +303,7 @@ export function startApp(root,{audio,haptics=null}){
   const cab=cabinetFeature({S,show,top,store,intro,toast,audio,asset:ASSET});
   const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon});
   const cupDone=won=>{recordCup(S.stats,won);saveStats();const f=cab.lines(cab.fresh());if(f.length)toast(f.join(' · '),4800)};
-  const cup=cupFeature({cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub:picker});
+  const cup=cupFeature({cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub:picker});
   S.cupInvite=cup.parseInvite(params);
   /* ---------- start ---------- */
   show('boot',`<div class="boot"><img src="${ASSET('penalty-crest.webp')}" alt="" width="220" height="185"><p role="status">טוען…</p></div>`);

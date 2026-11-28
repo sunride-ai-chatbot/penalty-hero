@@ -21,7 +21,7 @@ async function photoToAvatar(file){const url=URL.createObjectURL(file);try{const
 const pct=(g,k)=>k?Math.round(g/k*100)+'%':'—';
 
 export function cupFeature(C){
-  const {cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub}=C;
+  const {cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub}=C;
   S.avatar=cleanAvatar(store.get('avatar',''));
   const X={net:null,room:null,R:null,matchKey:'',startT:0,waitT:0,done:false,submitted:false};
   if(new URLSearchParams(location.search).has('debug'))window.__cup=X;
@@ -88,8 +88,8 @@ export function cupFeature(C){
       <div class="slots" id="slots"></div><p class="note" id="lnote" role="status"></p>
       <div class="card"><button type="button" class="btn big" id="share">שתף קישור לטורניר</button><input class="linkbox" dir="ltr" readonly value="${esc(inviteLink(def))}" aria-label="קישור לטורניר"></div><section class="card" id="avcard"></section></main>`,el=>{
       const release=keepAwake();mountAvEditor(el.querySelector('#avcard'));el.querySelector('[data-back]').onclick=()=>{closeCup();home()};
-      el.querySelector('#share').onclick=async()=>{const link=inviteLink(def),data={title:'ליגת חברים',text:`${nameOrDefault()} מזמין אותך לליגת חברים בפנדלים. מתחילים ב־${hhmm(def.at)}`,url:link};try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e&&e.name==='AbortError')return}
-        try{await navigator.clipboard.writeText(link);toast('הקישור הועתק')}catch(e){el.querySelector('.linkbox').select();toast('סמנו והעתיקו את הקישור')}};
+      el.querySelector('#share').onclick=async()=>{const link=inviteLink(def),data={title:'ליגת חברים',text:`${inviter()} מזמין אותך לליגת חברים בפנדלים. מתחילים ב־${hhmm(def.at)}`,url:link};try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e&&e.name==='AbortError')return}
+        try{await navigator.clipboard.writeText(`${data.text} ${link}`);toast('ההזמנה הועתקה')}catch(e){el.querySelector('.linkbox').select();toast('סמנו והעתיקו את הקישור')}};
       const iv=setInterval(()=>{const cd=el.querySelector('#cd');if(cd)cd.textContent=clock(def.at-Date.now())},250);paintLobby();return()=>{clearInterval(iv);release()}})}
   function paintLobby(){const n=X.net,slots=document.querySelector('#slots');if(!n||!slots)return;const regs=n.regs();
     slots.innerHTML=Array.from({length:MAX_PLAYERS},(_,i)=>{const p=regs[i];if(!p)return `<div class="slot"><span class="av ini empty big" aria-hidden="true">?</span><b>ממתין…</b></div>`;return `<div class="slot on${p.id===S.pid?' me':''}">${avatarHtml(n.avatarOf(p.id)||p.av,p.name,'big')}<b>${esc(p.name)}</b></div>`}).join('');

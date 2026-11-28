@@ -4,6 +4,7 @@ from PIL import Image
 import os
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets','tiles')+os.sep
 S=2
+OUT=os.environ.get('OUT')or R
 def gold(mask,light=(-.5,-.7,.55),B=6):
     m=(mask>.5).astype(np.uint8)
     d=cv2.distanceTransform(m,cv2.DIST_L2,5).astype(np.float32)
@@ -60,9 +61,17 @@ def globe():
     for k in (-.5,.5):
         y=int(cy+k*r);hw=int(np.sqrt(r*r-(k*r)**2));cv2.ellipse(cut,(cx,y),(hw,int(r*.16)),0,0 if k>0 else 180,180 if k>0 else 360,1,t,cv2.LINE_AA)
     mask=M*(1-np.clip(cut,0,1))
-    # orbit ring (a tilted ellipse band) around the globe
-    ring=np.zeros_like(M);cv2.ellipse(ring,(cx,cy),(int(r*1.30),int(r*.30)),-20,0,360,1,int(p(12)),cv2.LINE_AA)
-    return mask,ring
+    # orbit ring: one tilted ellipse band, shaded once (so there is no seam). Its far half passes BEHIND the globe (the globe hides it), its
+    # near half passes IN FRONT of the globe, with a thin dark gap where it crosses the globe so it reads as lying on top of it.
+    ang=-20.0;ring=np.zeros_like(M);cv2.ellipse(ring,(cx,cy),(int(r*1.30),int(r*.30)),ang,0,360,1,int(p(12)),cv2.LINE_AA)
+    a=np.deg2rad(ang);nx,ny=-np.sin(a),np.cos(a)          # the ring's "down": the side that faces us
+    yy,xx=np.mgrid[0:H,0:W];side=(xx-cx)*nx+(yy-cy)*ny
+    front=np.clip(side/1.5+.5,0,1).astype(np.float32);back=1-front
+    disc=np.zeros_like(M);cv2.circle(disc,(cx,cy),r+int(p(3)),1,-1,cv2.LINE_AA)
+    behind=back*(1-np.clip(disc,0,1))                      # the far half, wherever the globe does not cover it
+    gap=cv2.dilate(ring*front,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(int(p(9))|1,int(p(9))|1)))   # where the near half lies on the globe
+    mask=mask*(1-np.clip(gap,0,1)*np.clip(disc,0,1))
+    return [(ring,behind),(mask,None),(ring,front)]
 def tile(name,accent,icon_fn):
     base=np.asarray(Image.open(R+'settings.webp').convert('RGBA')).copy();h,w=base.shape[:2]
     rgb=cv2.cvtColor(base[...,:3],cv2.COLOR_RGB2BGR)
@@ -81,11 +90,15 @@ def tile(name,accent,icon_fn):
     art=np.clip(art,0,255)
     res=icon_fn()
     # render icon pieces at 2x then shrink
-    layers=res if isinstance(res,tuple) else (res,)
+    layers=res if isinstance(res,(tuple,list)) else (res,)
     big=np.zeros((300*S,405*S,3),np.float32);alpha=np.zeros((300*S,405*S),np.float32)
     shadow=np.zeros((300*S,405*S),np.float32);glow=np.zeros((300*S,405*S),np.float32)
     for mk in layers:
-        col,a=gold(mk);aa=a[...,None];big=big*(1-aa)+col*aa;alpha=np.clip(alpha+a*(1-alpha),0,1)
+        cover=None
+        if isinstance(mk,tuple):mk,cover=mk
+        col,a=gold(mk)
+        if cover is not None:a=a*cover;mk=mk*cover
+        aa=a[...,None];big=big*(1-aa)+col*aa;alpha=np.clip(alpha+a*(1-alpha),0,1)
         shadow=np.maximum(shadow,mk);glow=np.maximum(glow,mk)
     sh=cv2.GaussianBlur(shadow,(0,0),9*S/2);sh=np.roll(np.roll(sh,10*S//2,0),5*S//2,1)
     gl=cv2.GaussianBlur(glow,(0,0),16*S/2)
@@ -105,11 +118,11 @@ def tile(name,accent,icon_fn):
     keep=np.ones((h,w),np.float32);keep[18:238,60:345]=0
     keep=cv2.GaussianBlur(keep,(0,0),2);orig=base.astype(np.float32)
     f=final.astype(np.float32);f[...,:3]=orig[...,:3]*keep[...,None]+f[...,:3]*(1-keep[...,None]);f[...,3]=orig[...,3]
-    Image.fromarray(np.clip(f,0,255).astype(np.uint8),'RGBA').save(R+name+'.webp',quality=90,method=6,lossless=False)
+    Image.fromarray(np.clip(f,0,255).astype(np.uint8),'RGBA').save(OUT+name+'.webp',quality=90,method=6,lossless=False)
 tile('cpu',(150,24,40),gamepad)
 tile('net',(20,90,150),globe)
 # preview with neighbours
-ims=[Image.open(R+f+'.webp').convert('RGB') for f in ['cpu','net','settings','prac']]
+ims=[Image.open((OUT if f in('cpu','net') else R)+f+'.webp').convert('RGB') for f in ['cpu','net','settings','prac']]
 m=Image.new('RGB',(820,740))
 for k,i in enumerate(ims):m.paste(i.resize((400,int(400*i.height/i.width))),((k%2)*410,(k//2)*370))
 m.save('/tmp/home-tiles-preview.png')

@@ -1,4 +1,5 @@
 // The trophy cabinet: medals for what the player has done, and the balls and stadiums some of them open. The choice is kept on the phone.
+import {revealArt,ballPercent,confettiHtml,sparklesHtml} from './reveal-fx.js';
 import {BALLS,FIELDS,medalsOf,ownedOf,askOf,prizeName,freshMedals,ballById,fieldById,parseLook,parseSeen,pendingPrizes,parseRevealed} from '../core/rewards.js';
 import {esc} from './crest.js';
 import {ic} from './icons.js';
@@ -67,17 +68,27 @@ export function cabinetFeature(C){const {S,show,top,store,intro,audio,asset=p=>p
   /* ---- the reveal: the shadow turns into the prize, with light and confetti; one pop-up per new prize, told once ---- */
   let ov=null;
   const closeOv=()=>{if(ov){ov.remove();ov=null}};
-  const CONF=['#f3cf72','#2ee07a','#ffffff','#e64b5b','#4aa8ff','#e8b84a'];
-  function confetti(n=46){let h='';for(let i=0;i<n;i++){const r=Math.random,w=6+Math.floor(r()*6),hh=10+Math.floor(r()*9);
-    h+=`<i style="left:${Math.floor(r()*98)}%;width:${w}px;height:${hh}px;background:${CONF[i%CONF.length]};border-radius:${['2px','50%','1px'][i%3]};--dx:${Math.floor(r()*140-70)}px;--d:${(1.45+r()*.6).toFixed(2)}s;--t:${(2.8+r()*1.6).toFixed(2)}s;--r:${Math.floor(r()*900-450)}deg"></i>`}return h}
-  function reveal(keys,tab){const key=keys[0],[kind,id]=key.split(':'),x=kind==='ball'?ballById(id):fieldById(id);closeOv();
-    ov=document.createElement('div');ov.className='reveal-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','פרס חדש');
-    ov.innerHTML=`<div class="rv-rays"></div><div class="rv-flash"></div><div class="rv-box"><span class="rv-tag">פרס חדש</span><div class="rv-card"><img src="${esc(asset(artPath(kind,id)))}" alt=""></div><div class="rv-h">נפתח!</div><div class="rv-n">${kind==='ball'?'כדור':'אצטדיון'} ${esc(x.name)}</div><div class="rv-s">${esc(askOf(kind,id))}</div>
-      <div class="rv-btns"><button type="button" class="btn big" data-act="pick">${kind==='ball'?'בחר ככדור שלי':'בחר כאצטדיון שלי'}</button><button type="button" class="btn ghost" data-act="later">אחר כך</button></div></div><div class="rv-conf" aria-hidden="true">${confetti()}</div>`;
+  /** the prize reveal: the shadow lights up and, for a ball, the ball rolls out of the picture towards the player, over the frame's edge, to the foreground; confetti from two cannons */
+  const preload=src=>new Promise(r=>{const i=new Image();i.onload=i.onerror=()=>r();i.src=src;setTimeout(r,1400)});
+  let revealing=false;
+  async function reveal(keys,tab){if(revealing)return;const key=keys[0],[kind,id]=key.split(':'),x=kind==='ball'?ballById(id):fieldById(id);closeOv();revealing=true;
+    const art=kind==='ball'?revealArt(id,asset):null,pc=art?ballPercent(id):null;
+    try{if(art)await Promise.all([preload(art.bg),preload(art.ball)])}finally{revealing=false}
+    if(art&&!document.querySelector('#app[data-screen=cabinet]'))return;   /* the player left while the pictures were loading */
+    ov=document.createElement('div');ov.className='reveal-ov'+(art?' has-ball':'');ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','פרס חדש');
+    const stage=art?`<div class="rv-stage" style="--ar:${pc.aspect}"><div class="rv-card"><img src="${esc(art.bg)}" alt=""></div><div class="rv-roll" style="--bl:${pc.left}%;--bt:${pc.top}%;--bw:${pc.width}%"><img class="rv-ball" src="${esc(art.ball)}" alt=""><i class="rv-gs"></i></div></div>`
+      :`<div class="rv-stage"><div class="rv-card"><img src="${esc(asset(artPath(kind,id)))}" alt=""></div></div>`;
+    ov.innerHTML=`<div class="rv-rays"></div><div class="rv-flash"></div><div class="rv-box"><span class="rv-tag">פרס חדש</span>${stage}<div class="rv-h">נפתח!</div><div class="rv-n">${kind==='ball'?'כדור':'אצטדיון'} ${esc(x.name)}</div><div class="rv-s">${esc(askOf(kind,id))}</div>
+      <div class="rv-btns"><button type="button" class="btn big" data-act="pick">${kind==='ball'?'בחר ככדור שלי':'בחר כאצטדיון שלי'}</button><button type="button" class="btn ghost" data-act="later">אחר כך</button></div></div><div class="rv-spark" aria-hidden="true">${sparklesHtml()}</div><div class="rv-conf" aria-hidden="true">${confettiHtml()}</div>`;
     document.body.appendChild(ov);try{audio?.unlock?.();audio?.win?.()}catch(e){}
+    if(art){   /* where the ball ends up: centred, a little larger, its lower part over the frame's lower edge; the space is made under the picture */
+      const st=ov.querySelector('.rv-stage'),roll=ov.querySelector('.rv-roll'),sw=st.offsetWidth,sh=st.offsetHeight,D=roll.offsetWidth,rs=Math.min(1.34,sw*.64/D),Df=D*rs,
+        cx0=roll.offsetLeft+D/2,cy0=roll.offsetTop+D/2,cy1=sh-.1*Df;
+      roll.style.setProperty('--rx',(sw/2-cx0).toFixed(1)+'px');roll.style.setProperty('--ry',(cy1-cy0).toFixed(1)+'px');roll.style.setProperty('--rs',rs.toFixed(3));
+      st.style.marginBottom=Math.round(cy1+Df/2-sh+4)+'px'}
     const next=pickIt=>{if(pickIt){if(kind==='ball')S.look.ball=id;else S.look.field=id;saveLook()}S.revealed=[...S.revealed,key];saveRevealed();closeOv();const rest=keys.slice(1);if(rest.length)reveal(rest,tab);else screen(tab)};
     ov.querySelector('[data-act=pick]').onclick=()=>next(true);ov.querySelector('[data-act=later]').onclick=()=>next(false);
-    setTimeout(()=>ov&&ov.querySelector('[data-act=pick]')?.focus({preventScroll:true}),1900)}
+    setTimeout(()=>ov&&ov.querySelector('[data-act=pick]')?.focus({preventScroll:true}),2700)}
   /** the stats were wiped: the medals can be earned and announced again */
   const reset=()=>{S.seen=[];store.set('seen','[]');S.revealed=[];saveRevealed();refreshLook()};
   return {screen,fresh,lines,rows,look,refreshLook,reset,pending,shown}}

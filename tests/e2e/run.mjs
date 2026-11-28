@@ -161,6 +161,11 @@ await step('a whole duel against the computer: takers rotate, both roles, marks 
 await step('two clients, one room: the link keeps the room, different clubs and names, same result in the same order, rematch',async()=>{const ctx=await phone();const host=await page(ctx,{local:true}),guest=await page(ctx,{local:true});
   await host.goto(BASE+'?debug=1&view=2d');await fillName(host,'דני');await tile(host,'net');await pickClub(host,'fr',null,'e:psg');await host.click('#open');await host.waitForSelector('.linkbox');
   const link=await host.inputValue('.linkbox'),code=(await host.textContent('.code')).trim();assert.match(code,/^[A-HJ-NP-Z2-9]{6}$/);assert.ok(link.endsWith('?room='+code));assert.ok(host.url().includes('room='+code));
+  {const club=(await host.textContent('.vs-one strong')).trim();   /* the invitation says who invites and with which club: "דני (club) מזמין אותך …" */
+   await host.evaluate(()=>{window.__shared=null;Object.defineProperty(navigator,'share',{value:async d=>{window.__shared=d},configurable:true})});await host.click('#share');await host.waitForFunction(()=>window.__shared,null,{timeout:8000});
+   const sh=await host.evaluate(()=>window.__shared);assert.equal(sh.text,`דני (${club}) מזמין אותך לדו־קרב פנדלים`);assert.equal(sh.url,link);
+   await host.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined,configurable:true});window.__clip=null;Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__clip=t}},configurable:true})});await host.click('#share');await host.waitForFunction(()=>window.__clip,null,{timeout:8000});
+   assert.equal(await host.evaluate(()=>window.__clip),`דני (${club}) מזמין אותך לדו־קרב פנדלים ${link}`,'with no share sheet the copied text carries the words too')}
   await guest.goto(link+'&debug=1&view=2d');await guest.waitForSelector(HOME);assert.match(await guest.textContent('.invite'),new RegExp(code));await fillName(guest,'מאיה');await tile(guest,'net');
   assert.ok(guest.url().includes('room='+code),'the room survives the opening screen');await pickClub(guest,'il','il1','il:mta');assert.ok(guest.url().includes('room='+code),'and the club choice');
   assert.match(await guest.textContent('#join'),new RegExp(code));await guest.click('#join');
@@ -272,7 +277,13 @@ await step('a game announces only what it earned (never old medals); a waiting p
   for(let i=0;i<40;i++){const st=await p.evaluate(()=>({end:!!document.querySelector('#panel')&&!document.querySelector('#panel').hidden,k:!!(window.__ph&&window.__ph.arena&&window.__ph.arena._kick)}));if(st.end)break;await p.evaluate(k=>{const a=window.__ph&&window.__ph.arena;if(!a)return;if(k)a._kick(5.5,3,.73);else if(a._dive)a._dive('L')},st.k);await p.waitForTimeout(250)}
   await p.waitForSelector('#panel .end');assert.equal(await p.$('#panel .unlock'),null,'nothing new earned: nothing announced');
   await p.click('#panel [data-act=home]');await p.waitForSelector(HOME);assert.equal(await p.$$eval('.mtile.pulse',b=>b.map(x=>x.dataset.mode).join()),'cabinet');
-  await tile(p,'cabinet');await p.waitForSelector('.reveal-ov');assert.match(await p.textContent('.reveal-ov .rv-n'),/כדור ניאון/);await p.click('.reveal-ov [data-act=later]');await p.waitForFunction(()=>!document.querySelector('.reveal-ov'));
+  await tile(p,'cabinet');await p.waitForSelector('.reveal-ov');assert.match(await p.textContent('.reveal-ov .rv-n'),/כדור ניאון/);
+  assert.ok(await p.$('.reveal-ov.has-ball .rv-stage .rv-card img'),'a ball: the empty card and the ball alone are two pictures');assert.ok((await p.$$('.reveal-ov .rv-conf i')).length>=60,'foil confetti');assert.ok((await p.$$('.reveal-ov .rv-spark b')).length>=6,'sparkles');
+  await p.waitForFunction(()=>{const b=document.querySelector('.rv-ball');return b&&b.complete&&b.naturalWidth>0&&getComputedStyle(document.querySelector('.rv-roll')).getPropertyValue('--rx')!==''},null,{timeout:8000});
+  await p.waitForTimeout(3300);   /* the roll ends at about 2.7s */
+  const rv=await p.evaluate(()=>{const b=document.querySelector('.rv-ball').getBoundingClientRect(),c=document.querySelector('.rv-card').getBoundingClientRect(),vw=innerWidth;return {ballBottom:b.bottom,cardBottom:c.bottom,ballTop:b.top,cardTop:c.top,cx:(b.left+b.right)/2,vw,w:b.width,cw:c.width,btn:document.querySelector('.reveal-ov [data-act=pick]').getBoundingClientRect().top,head:document.querySelector('.rv-h').getBoundingClientRect().top}});
+  assert.ok(rv.ballBottom>rv.cardBottom+30,'the ball rolled out over the lower edge of the frame, towards the player');assert.ok(rv.ballTop>rv.cardTop,'and it is lower than where it started');assert.ok(Math.abs(rv.cx-rv.vw/2)<4,'in the middle');assert.ok(rv.w>rv.cw*.55,'and larger');assert.ok(rv.ballBottom<=rv.head+6,'without covering the words');assert.ok(rv.head<rv.btn);
+  await p.click('.reveal-ov [data-act=later]');await p.waitForFunction(()=>!document.querySelector('.reveal-ov'));
   assert.equal(JSON.parse(await p.evaluate(()=>localStorage.getItem('ph.look'))||'{}').ball||'classic','classic','"later" does not change the ball');assert.match(await p.textContent('.cab-item[data-id=neon]'),/לבחירה/,'the ball is open now');
   await ctx.close()});
 

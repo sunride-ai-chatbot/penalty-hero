@@ -47,6 +47,7 @@ npm run catalog -- <נתיב ל־checkout של המקור>   # בנייה מחד
 - `assets/cabinet/balls/<id>.webp`, `assets/cabinet/stadiums/<id>.webp` — תמונות הכרטיסים של ארון הגביעים, קובץ אחד לכל מזהה אמיתי ב־`src/core/rewards.js` (`classic neon gold retro fire ice champ` ו־`auto night dusk mist golden rain`). אלה תמונות תצוגה בלבד: המשחק עצמו עדיין נצבע מצבעי העור של הכדור ומזהה האצטדיון. הקבצים נחתכו 4 פיקסלים מכל צד (שולי הקומפוזיט) והוגדלו פי 1.5. קובץ המקור `golden-sunset` הוא חיתוך משופר בצבעים של `dusk`, לכן שני הכרטיסים דומים; ראו `tests/cabinet.test.mjs`
 - `assets/penalty-180.png`, `penalty-192.png`, `penalty-512.png` — אייקונים
 - `assets/audio/crowd-{bed,goal,chance,song}.{opus,m4a}`, `credits.json`
+- `assets/audio/menu-music.m4a` — מוזיקת האווירה של התפריטים ("Stadium Surge", נוצר ב־Suno; AAC ‏96kbps, כשלוש דקות, כ־2 מגה). מנגנת בכל המסכים חוץ ממסך הפנדלים, מתחילה אחרי הנגיעה הראשונה, חוזרת על עצמה בלולאה עם חפיפה של 3 שניות בין הסוף להתחלה, כדי שלא תישמע תפרה, ונעצרת (דועכת כשנייה) כשהדו־קרב מתחיל — שם יש רק קהל ושדר. כפתור ההשתקה הכללי משתיק גם אותה, ובהגדרות יש לה מתג ושלוש עוצמות (חלשה/רגילה/חזקה; ברירת מחדל רגילה, כי הקובץ עצמו מאסטר חזק). נעצרת גם כשהאפליקציה עוברת לרקע. הקוד: `src/audio/audio.js` (`musicOn/musicOff`), הקריאה ממסך לממסך ב־`show()` ב־`src/ui/app.js`. הערת רישיון ב־`credits.json`.
 - `assets/facepacks/*.json` — 237 חבילות תמונות שחקנים
 - `assets/penalties29/demo3d/vendor/three.js` + `THREE-LICENSE.txt`
 

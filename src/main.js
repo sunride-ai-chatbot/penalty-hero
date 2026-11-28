@@ -6,7 +6,8 @@ import {runSplash} from './ui/splash.js';
 const haptics=createHaptics();
 const audio=createAudio({base:new URL('../assets/audio/',import.meta.url),haptics});
 const app=startApp(document.getElementById('app'),{audio,haptics});
-runSplash(document.getElementById('splash'),{ready:app.ready});   // the game is already built underneath; the film ends and fades onto it
+runSplash(document.getElementById('splash'),{ready:app.ready});
+document.getElementById('splash')?.addEventListener('pointerup',()=>audio.unlock(),{passive:true});   // a tap that skips the film is also the tap that lets the menu music start   // the game is already built underneath; the film ends and fades onto it
 window.addEventListener('error',e=>console.error('Penalty Hero',e.message));
 window.addEventListener('unhandledrejection',e=>{if(e.reason&&e.reason.name==='AbortError')e.preventDefault()});
 /* keep the page itself still: no pull-to-refresh or pinch behind the game (text fields keep their own gestures) */

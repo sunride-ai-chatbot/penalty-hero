@@ -3,11 +3,13 @@
 // one for a save, one for a miss over the bar and one for the end of the duel. If one of those files is missing, a plain
 // synthesized stand-in plays instead. One AudioContext, opened on the first user gesture;
 // one bed at a time; everything stops on leaving. The crowd video is silent — this layer is the only sound.
+// The menu music is a separate layer (see the block below): it plays in the menus and gives way to the crowd and the commentator when a duel starts.
 const FILES=['bed','goal','chance','song','call1','call2','call3','call-save','call-miss','call-end','sfx-whistle','sfx-kick','sfx-net','sfx-post','sfx-glove'];
+const MUSIC='menu-music.m4a',XFADE=3.2;   // the menu track, and how long the end and the start of the loop overlap
 const LEVEL=.62,BED=.34;   // everything sits quietly: the game is played on a phone held close to the ear
 const fileOf=name=>name.startsWith('sfx-')?name:'crowd-'+name;
 export function createAudio({base,storage=globalThis.localStorage,haptics=null}={}){
-  let ctx=null,master=null,buffers={},loading=null,loaded=false,goals=0,lastSaid='',speakUntil=0,finaleAt=-99,bed=null,muted=false,live=new Set(),unlocked=false,opts={voice:true,sfx:true,crowd:true,vol:1};
+  let ctx=null,master=null,buffers={},loading=null,loaded=false,goals=0,lastSaid='',speakUntil=0,finaleAt=-99,bed=null,muted=false,live=new Set(),unlocked=false,opts={voice:true,sfx:true,crowd:true,vol:1,music:true,musicVol:.34};
   try{muted=storage?.getItem('ph.muted')==='1'}catch(e){}
   const ext=()=>{try{const a=document.createElement('audio');return a.canPlayType('audio/ogg; codecs="opus"')?'opus':'m4a'}catch(e){return 'm4a'}};
   function ensure(){if(ctx)return ctx;const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return null;
@@ -30,18 +32,55 @@ export function createAudio({base,storage=globalThis.localStorage,haptics=null}=
   /** a recorded call: only when nobody is talking and it is not the one just heard; the crowd goes down for as long as he speaks */
   function say(name,{gain=1,delay=.3}={}){const b=buffers[name];if(!ctx||!opts.voice||!b||ctx.currentTime<speakUntil||name===lastSaid)return false;if(!play(name,{gain,delay}))return false;
     lastSaid=name;speakUntil=ctx.currentTime+delay+b.duration;api.duck(.3,delay+b.duration,1.6);return true}
+  /* ---- the menu music: one long track, streamed through two <audio> elements (a 2 MB file is not decoded into memory) and played through its
+         own bus, so the crowd's soft filter does not dull it. It follows the global mute button and its own switch and level in the settings.
+         The phone's own volume property is read-only on iPhone, hence the gain nodes. It loops with a crossfade. ---- */
+  let mus=null,wantMusic=false;
+  const hidden=()=>typeof document!=='undefined'&&!!document.hidden;
+  const musicShould=()=>wantMusic&&opts.music&&!muted&&!!ctx&&!hidden();
+  const setG=(g,v)=>{const t=ctx.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(v,t)};
+  function musicInit(){if(mus)return mus;if(!ctx||typeof Audio!=='function'||!ctx.createMediaElementSource)return null;
+    try{const bus=ctx.createGain();bus.gain.value=0;bus.connect(ctx.destination);
+      const mk=()=>{const el=new Audio();el.preload='auto';el.playsInline=true;try{el.setAttribute('playsinline','')}catch(e){}el.src=new URL(MUSIC,base).href;
+        const g=ctx.createGain();g.gain.value=0;ctx.createMediaElementSource(el).connect(g);g.connect(bus);el.addEventListener('error',()=>{if(mus)mus.broken=true});return {el,g}};
+      mus={bus,t:[mk(),mk()],cur:0,on:false,timer:0,xfTimer:0,stopTimer:0,xfading:false,broken:false,target:-1}}catch(e){mus=null}
+    return mus}
+  /** the track is nearly over: the other element starts from the top while this one fades, so the loop has no seam */
+  function musicTick(){const m=mus;if(!m||!m.on||m.xfading||!ctx)return;const t=m.t[m.cur],d=t.el.duration;
+    if(!(Number.isFinite(d)&&d>XFADE*3&&t.el.currentTime>=d-XFADE))return;
+    const n=m.t[1-m.cur],now=ctx.currentTime;m.xfading=true;try{n.el.currentTime=0}catch(e){}
+    n.g.gain.cancelScheduledValues(now);n.g.gain.setValueAtTime(0,now);n.g.gain.linearRampToValueAtTime(1,now+XFADE);
+    t.g.gain.cancelScheduledValues(now);t.g.gain.setValueAtTime(t.g.gain.value,now);t.g.gain.linearRampToValueAtTime(0,now+XFADE);
+    const p=n.el.play();if(p&&p.catch)p.catch(()=>{});
+    m.xfTimer=setTimeout(()=>{try{t.el.pause();t.el.currentTime=0}catch(e){}m.cur=1-m.cur;m.xfading=false},XFADE*1000+150)}
+  function musicHalt(){const m=mus;if(!m)return;clearInterval(m.timer);clearTimeout(m.xfTimer);clearTimeout(m.stopTimer);
+    if(m.xfading&&ctx){const old=m.t[m.cur];try{old.el.currentTime=0}catch(e){}setG(old.g,0);m.cur=1-m.cur;setG(m.t[m.cur].g,1);m.xfading=false}
+    for(const t of m.t){try{t.el.pause()}catch(e){}}m.on=false;m.target=-1;if(ctx)setG(m.bus,0)}
+  function musicStart(){const m=musicInit();if(!m||m.broken||!ctx)return;const now=ctx.currentTime;clearTimeout(m.stopTimer);
+    if(m.target!==opts.musicVol){m.bus.gain.cancelScheduledValues(now);m.bus.gain.setTargetAtTime(opts.musicVol,now,.7);m.target=opts.musicVol}   // about two seconds in
+    if(m.on)return;m.on=true;if(!m.xfading)setG(m.t[m.cur].g,1);
+    const p=m.t[m.cur].el.play();if(p&&p.catch)p.catch(()=>{m.on=false;m.target=-1});   // refused (no tap yet): the next tap tries again
+    clearInterval(m.timer);m.timer=setInterval(musicTick,250)}
+  function musicStop(now=false){const m=mus;if(!m||!m.on||!ctx)return;if(now)return musicHalt();
+    m.bus.gain.cancelScheduledValues(ctx.currentTime);m.bus.gain.setTargetAtTime(0,ctx.currentTime,.3);m.target=0;   // about a second out, then the element rests
+    clearTimeout(m.stopTimer);m.stopTimer=setTimeout(()=>{if(!musicShould())musicHalt()},1500)}
+  function musicRefresh(){if(!ctx||(!wantMusic&&!(mus&&mus.on)))return;if(musicShould())musicStart();else musicStop(hidden())}
+  if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('visibilitychange',()=>musicRefresh());
   const api={get muted(){return muted},get ready(){return !!ctx&&ctx.state==='running'},get playing(){return live.size},
     /** call from a tap: opens the context (iOS needs the gesture) and starts loading the recordings */
-    unlock(){if(!ensure())return;if(ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{});if(!unlocked){unlocked=true;load().then(()=>{if(api.wantBed&&!bed)api.bedOn()})}},
-    setMuted(v){muted=!!v;if(!muted)api.unlock();try{storage?.setItem('ph.muted',muted?'1':'0')}catch(e){}if(master&&ctx)master.gain.setTargetAtTime(muted?0:LEVEL*opts.vol,ctx.currentTime,.03)},
+    unlock(){if(!ensure())return;if(ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{});if(!unlocked){unlocked=true;load().then(()=>{if(api.wantBed&&!bed)api.bedOn()})}musicRefresh()},
+    setMuted(v){muted=!!v;if(!muted)api.unlock();try{storage?.setItem('ph.muted',muted?'1':'0')}catch(e){}if(master&&ctx)master.gain.setTargetAtTime(muted?0:LEVEL*opts.vol,ctx.currentTime,.03);musicRefresh()},
     /** from the settings: which of the three voices of the game are on (commentator, effects, crowd) and how loud everything is */
-    configure(o={}){for(const k of ['voice','sfx','crowd'])if(typeof o[k]==='boolean')opts[k]=o[k];if(typeof o.vol==='number'&&o.vol>0)opts.vol=o.vol;haptics?.configure?.(o);
+    configure(o={}){for(const k of ['voice','sfx','crowd'])if(typeof o[k]==='boolean')opts[k]=o[k];if(typeof o.vol==='number'&&o.vol>0)opts.vol=o.vol;if(typeof o.music==='boolean')opts.music=o.music;if(typeof o.musicVol==='number'&&o.musicVol>0)opts.musicVol=o.musicVol;haptics?.configure?.(o);musicRefresh();
       if(master&&ctx)master.gain.setTargetAtTime(muted?0:LEVEL*opts.vol,ctx.currentTime,.03);if(!opts.crowd){if(bed){stopNode(bed,.4);bed=null}}else if(api.wantBed&&!bed&&ctx&&buffers.bed)bed=play('bed',{gain:BED,loop:true,fade:1.6})},
     get opts(){return {...opts}},
     /** a buzz that belongs to no sound (the cup starting), through the same on/off switch as the rest */
     buzz(name){return haptics?.[name]?.()},
     /** a taste of one voice, for the settings screen (the commentator is not held back by the usual one-call-at-a-time rule) */
     preview(kind){if(kind==='voice')play('call3',{gain:.9,delay:.1});else if(kind==='sfx'){play('sfx-whistle',{gain:.4});play('sfx-kick',{gain:.9,delay:.5});play('sfx-net',{gain:1,delay:.7})}else if(kind==='crowd')play('chance',{gain:.5,fade:.1})},
+    /** the menus have music; a duel does not (the crowd and the commentator are the sound there). The screens call these as they change. */
+    musicOn(){wantMusic=true;musicRefresh()},musicOff(){wantMusic=false;musicRefresh()},
+    musicState(){return {want:wantMusic,playing:!!(mus&&mus.on),enabled:opts.music,level:opts.musicVol,target:mus?mus.target:-1,muted,at:mus?mus.t[mus.cur].el.currentTime:0,broken:!!(mus&&mus.broken)}},
     wantBed:false,
     bedOn(){api.wantBed=true;if(!bed){goals=0;lastSaid='';speakUntil=0;finaleAt=-99}if(bed||!ctx||!buffers.bed||!opts.crowd)return;bed=play('bed',{gain:BED,loop:true,fade:1.6})},
     bedOff(){api.wantBed=false;if(bed){stopNode(bed,.5);bed=null}},

@@ -1,10 +1,12 @@
 // The settings kept on this phone: what is heard (the commentator, the effects, the crowd, how loud), the buzz in the hand, how much the picture asks of the phone.
-export const DEFAULTS={quality:'auto',voice:true,sfx:true,crowd:true,vol:1,haptics:true};
+export const DEFAULTS={quality:'auto',voice:true,sfx:true,crowd:true,vol:1,haptics:true,music:true,musicVol:.34};
 export const VOLUMES=[{v:.6,name:'חלש'},{v:1,name:'רגיל'},{v:1.4,name:'חזק'}];
+/** the menu music: its own switch and its own level (the track is mastered loud, so even "strong" is gentle) */
+export const MUSIC_LEVELS=[{v:.16,name:'חלשה'},{v:.34,name:'רגילה'},{v:.55,name:'חזקה'}];
 export const QUALITIES=[{id:'auto',name:'אוטומטי'},{id:'high',name:'גבוהה'},{id:'low',name:'חסכונית'}];
 export function parseSettings(raw){let o={};try{o=JSON.parse(raw||'{}')||{}}catch(e){}const out={...DEFAULTS};
-  for(const k of ['voice','sfx','crowd','haptics'])if(typeof o[k]==='boolean')out[k]=o[k];
-  if(VOLUMES.some(x=>x.v===o.vol))out.vol=o.vol;if(QUALITIES.some(x=>x.id===o.quality))out.quality=o.quality;return out}
+  for(const k of ['voice','sfx','crowd','haptics','music'])if(typeof o[k]==='boolean')out[k]=o[k];
+  if(VOLUMES.some(x=>x.v===o.vol))out.vol=o.vol;if(MUSIC_LEVELS.some(x=>x.v===o.musicVol))out.musicVol=o.musicVol;if(QUALITIES.some(x=>x.id===o.quality))out.quality=o.quality;return out}
 /** the level the picture starts at: 0 full, 1 lighter, 2 light. "auto" starts where the last session ended up (the view steps down by itself and never up). */
 export const qualityLevel=(pref,auto=0)=>pref==='high'?0:pref==='low'?2:Math.max(0,Math.min(2,Math.floor(+auto)||0));
 export const levelName=l=>['מלאה','קלה','חסכונית'][Math.max(0,Math.min(2,l|0))];

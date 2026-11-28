@@ -4,7 +4,7 @@ import {DEFAULTS,VOLUMES,parseSettings,qualityLevel,levelName,createHaptics,BUZZ
 test('settings read back safely: junk and unknown values fall to the defaults',()=>{
   assert.deepEqual(parseSettings(''),DEFAULTS);assert.deepEqual(parseSettings('not json'),DEFAULTS);assert.deepEqual(parseSettings('null'),DEFAULTS);
   const s=parseSettings(JSON.stringify({voice:false,sfx:'no',crowd:false,haptics:false,vol:1.4,quality:'low',extra:1}));
-  assert.deepEqual(s,{quality:'low',voice:false,sfx:true,crowd:false,vol:1.4,haptics:false});
+  assert.deepEqual(s,{quality:'low',voice:false,sfx:true,crowd:false,vol:1.4,haptics:false,music:true,musicVol:.34});
   assert.equal(parseSettings(JSON.stringify({vol:9,quality:'ultra'})).vol,1);assert.equal(parseSettings(JSON.stringify({quality:'ultra'})).quality,'auto');
   assert.ok(VOLUMES.some(v=>v.v===DEFAULTS.vol))});
 test('the picture level: high is always full, low is always light, auto starts where the last session ended and is clamped',()=>{

@@ -208,7 +208,9 @@ await step('the trophy cabinet: locked and open prizes, a choice that is kept, a
   await p.fill('#playerName','דני');await p.click('button[data-mode=cpu]');await pickClub(p,'fr',null,'e:psg');await p.click('#choose');await pickClub(p,'il','il1','il:mta');await p.click('#go');
   await p.waitForFunction(()=>window.__ph&&window.__ph.arena.stage&&document.querySelector('.ar-load').hidden,null,{timeout:120000});
   const d=await p.evaluate(()=>({d:window.__ph.arena.stage.debug(),rain:!!document.querySelector('.ar-rain')}));assert.equal(d.d.mood,'rain');assert.match(d.d.skin,/#19e65a/,'the neon ball is painted on the 3D ball');assert.ok(d.rain,'the rain layer is on');
-  await p.click('#quit');await p.click('#leave');await p.waitForSelector('#playerName');await ctx.close()});
+  // in the penalty scene the menu music gives way to the stadium and the commentator; back in the menu it returns
+  assert.equal(await p.evaluate(()=>window.__audio.musicState().want),false);await p.waitForFunction(()=>!window.__audio.musicState().playing,null,{timeout:6000});
+  await p.click('#quit');await p.click('#leave');await p.waitForSelector('#playerName');await p.waitForFunction(()=>window.__audio.musicState().want,null,{timeout:6000});await p.waitForFunction(()=>window.__audio.musicState().playing,null,{timeout:6000});await ctx.close()});
 
 await step('after a game the new medals are told: survival ends at once, the panel lists the medal and what it opened, and it is told only once',async()=>{const ctx=await phone();
   await ctx.addInitScript(()=>{if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify({v:1,wins:1}))});const p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await p.fill('#playerName','רוני');
@@ -223,13 +225,19 @@ await step('after a game the new medals are told: survival ends at once, the pan
 await step('settings: ⚙️ opens the screen, each switch and level is kept, the quality reaches the 3D scene, the loading shows its progress',async()=>{const ctx=await phone();
   const p=await page(ctx);await p.goto(BASE+'?debug');await p.waitForSelector('#playerName');
   await p.click('[data-mode=settings]');await p.waitForSelector('#app[data-screen=settings]');
-  assert.equal((await p.$$('.sw')).length,4);assert.deepEqual(await p.$$eval('.sw',b=>b.map(x=>x.getAttribute('aria-checked'))),['true','true','true','true']);
+  assert.equal((await p.$$('.sw')).length,5);assert.deepEqual(await p.$$eval('.sw',b=>b.map(x=>x.getAttribute('aria-checked'))),['true','true','true','true','true']);
+  // the menu music: it plays in the menus, has its own switch and level, and the global mute button silences it too
+  await p.waitForFunction(()=>window.__audio.musicState().playing,null,{timeout:10000});assert.equal(await p.evaluate(()=>window.__audio.musicState().target),.34);
+  await p.click('.sw[data-key=music]');assert.equal(await p.evaluate(()=>window.__audio.musicState().enabled),false);await p.waitForFunction(()=>!window.__audio.musicState().playing,null,{timeout:6000});
+  await p.click('.sw[data-key=music]');await p.waitForFunction(()=>window.__audio.musicState().playing,null,{timeout:6000});
+  await p.click('.chip[data-mvol="0.16"]');assert.equal(await p.evaluate(()=>window.__audio.musicState().level),.16);assert.equal(await p.$eval('.chip[data-mvol="0.16"]',b=>b.getAttribute('aria-pressed')),'true');await p.click('.chip[data-mvol="0.34"]');
+  await p.click('[data-mute]');await p.waitForFunction(()=>window.__audio.musicState().muted&&!window.__audio.musicState().playing,null,{timeout:6000});await p.click('[data-mute]');await p.waitForFunction(()=>window.__audio.musicState().playing,null,{timeout:6000});
   assert.match(await p.textContent('.note'),/אוטומטי.*מלאה/);
   await p.click('.sw[data-key=voice]');await p.click('.sw[data-key=crowd]');await p.click('.chip[data-vol="1.4"]');await p.click('.chip[data-q=low]');
-  assert.deepEqual(await p.$$eval('.sw',b=>b.map(x=>x.getAttribute('aria-checked'))),['false','true','false','true']);assert.match(await p.textContent('.note'),/חסכונית/);
-  assert.deepEqual(JSON.parse(await p.evaluate(()=>localStorage.getItem('ph.settings'))),{quality:'low',voice:false,sfx:true,crowd:false,vol:1.4,haptics:true});
+  assert.deepEqual(await p.$$eval('.sw',b=>b.map(x=>x.getAttribute('aria-checked'))),['true','false','true','false','true']);assert.match(await p.textContent('.note'),/חסכונית/);
+  assert.deepEqual(JSON.parse(await p.evaluate(()=>localStorage.getItem('ph.settings'))),{quality:'low',voice:false,sfx:true,crowd:false,vol:1.4,haptics:true,music:true,musicVol:.34});
   await p.reload();await p.waitForSelector('#playerName');await p.click('[data-mode=settings]');
-  assert.deepEqual(await p.$$eval('.sw',b=>b.map(x=>x.getAttribute('aria-checked'))),['false','true','false','true'],'kept after a reload');assert.equal(await p.$eval('.chip[data-q=low]',b=>b.getAttribute('aria-pressed')),'true');
+  assert.deepEqual(await p.$$eval('.sw',b=>b.map(x=>x.getAttribute('aria-checked'))),['true','false','true','false','true'],'kept after a reload');assert.equal(await p.$eval('.chip[data-q=low]',b=>b.getAttribute('aria-pressed')),'true');
   await p.click('[data-back]');await p.waitForSelector('#playerName');
   await p.fill('#playerName','דני');await p.click('button[data-mode=cpu]');await pickClub(p,'fr',null,'e:psg');await p.click('#choose');await pickClub(p,'il','il1','il:mta');await p.click('#go');
   await p.waitForSelector('.ar-load .ld');

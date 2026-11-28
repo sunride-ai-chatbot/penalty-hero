@@ -27,7 +27,7 @@ const store={get(k,d=''){try{return localStorage.getItem('ph.'+k)??d}catch(e){re
 export const cleanName=s=>String(s||'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,24);
 
 export function startApp(root,{audio,haptics=null}){
-  const params=new URLSearchParams(location.search),debug=params.has('debug'),force2d=params.get('view')==='2d';
+  const params=new URLSearchParams(location.search),debug=params.has('debug'),force2d=params.get('view')==='2d';if(debug)window.__audio=audio;
   const S={name:cleanName(store.get('name')),mode:null,my:store.get('club')||null,opp:null,invite:cleanCode(params.get('room')||params.get('pen')),room:null,transport:null,busy:null};
   let leave=null,screen='';   // leave(): cleanup of the screen on show
   S.stats=parseStats(store.get('stats'));const saveStats=()=>store.set('stats',JSON.stringify(S.stats));
@@ -39,7 +39,7 @@ export function startApp(root,{audio,haptics=null}){
   const setName=v=>{S.name=cleanName(v);store.set('name',S.name)};
   const setInvite=code=>{S.invite=cleanCode(code);const u=new URL(location.href);u.searchParams.delete('pen');if(S.invite)u.searchParams.set('room',S.invite);else u.searchParams.delete('room');try{history.replaceState(history.state,'',u)}catch(e){}};
   const inviteLink=code=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',code);return u.href};
-  function show(name,html,setup){try{leave&&leave()}catch(e){console.error(e)}leave=null;screen=name;root.dataset.screen=name;root.innerHTML=html;root.scrollTop=0;leave=setup?setup(root)||null:null}
+  function show(name,html,setup){try{leave&&leave()}catch(e){console.error(e)}leave=null;screen=name;root.dataset.screen=name;if(name==='game')audio.musicOff();else audio.musicOn();   /* menus have the music; the penalty scene has the stadium and the commentator */root.innerHTML=html;root.scrollTop=0;leave=setup?setup(root)||null:null}
   const $=s=>root.querySelector(s);
   const muteIcon=()=>ic(audio.muted?'mute':'sound',{size:22});
   const top=(title,back,sub='')=>`<header class="top">${back?`<button type="button" class="icon back" data-back aria-label="חזרה">${ic('back',{size:22})}</button>`:'<span></span>'}<div><h1>${esc(title)}</h1>${sub?`<p>${sub}</p>`:''}</div><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${muteIcon()}</button></header>`;

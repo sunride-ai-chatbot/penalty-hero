@@ -166,12 +166,6 @@ input[type=text]:focus{outline:2px solid var(--go);outline-offset:1px;border-col
 
 /* trophy cabinet */
 .cab-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.cab-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px 10px;border-radius:16px;border:1.5px solid var(--line);background:rgba(5,8,12,.55);text-align:center;min-height:150px}
-.cab-item.on{border-color:var(--go);background:rgba(198,242,78,.12)}.cab-item.lock{opacity:.6}.cab-item.lock .cab-art{filter:grayscale(.85) brightness(.7)}
-.cab-item strong{font-size:16px}.cab-item small{font-size:12.5px;color:var(--muted);line-height:1.25}.cab-item.on small{color:var(--go)}
-.cab-art{width:78px;height:78px;display:grid;place-items:center}.cab-art svg{width:100%;height:100%}
-.cab-field-art{position:relative;display:block;width:100%;height:100%;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 74% 24%,var(--glow),transparent 46%),linear-gradient(180deg,var(--sky) 0 58%,#1d4a2b 58%)}
-.cab-field-art i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:30px;opacity:.85}
 .cab-medals{display:grid;gap:8px}.medal{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:rgba(5,8,12,.5)}
 .medal.done{border-color:rgba(233,196,106,.6);background:rgba(233,196,106,.1)}.medal .mk{font-size:24px;width:30px;text-align:center;flex:none;color:var(--muted)}
 .medal>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.medal strong{font-size:15px}.medal small{font-size:12.5px;color:var(--gold)}

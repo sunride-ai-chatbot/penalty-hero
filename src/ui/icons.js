@@ -21,6 +21,8 @@ const P={
  back:'<path d="M15 5.200L8.200 12 15 18.800"/>',
  gauge:'<path d="M3.600 17.500a9 9 0 1 1 16.800 0"/><path d="M12 14.500l3.800-4.800"/><circle cx="12" cy="14.800" r="1.100" class="fl"/>',
  ball:'<circle cx="12" cy="12" r="9"/><path d="M12 8.200l3.400 2.500-1.300 4h-4.200l-1.300-4z"/><path d="M12 8.200V3.200M15.400 10.700l4.700-1.600M14.100 14.700l2.900 4M9.900 14.700l-2.900 4M8.600 10.700L3.900 9.100"/>',
+ lock:'<rect x="5" y="10.500" width="14" height="10" rx="2.600" class="fl"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500" stroke-width="2"/>',
+ check:'<path d="M4.800 12.800l4.600 4.600L19.400 6.800" stroke-width="2.800"/>',
  trophyfill:'<path class="gf" d="M7 3.500h10v6a5 5 0 0 1-10 0z"/><path d="M7 5.800H4.200v1.900a3.900 3.900 0 0 0 4 3.800M17 5.800h2.800v1.900a3.900 3.900 0 0 1-4 3.800"/><path class="gf" d="M10.800 14.300h2.400v3.400h-2.400zM8.200 17.700h7.600l.6 3H7.600z"/><path class="hl" d="M9 5.500v3.700a3 3 0 0 0 1.600 2.600"/>'
 };
 export const ic=(name,{size=24,cls=''}={})=>`<svg class="gi ${cls}" viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true" focusable="false">${P[name]||''}</svg>`;

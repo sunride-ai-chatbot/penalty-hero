@@ -51,13 +51,15 @@ button{-webkit-tap-highlight-color:transparent}
 .hero-tx small{font-size:clamp(8px,2.4vw,10.5px);font-weight:600;letter-spacing:.1em;opacity:.92}
 
 /* the nine tiles: real artwork, live bilingual labels over its blank bar */
-.mtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;direction:ltr}
-.mtile{position:relative;display:block;padding:0;border:0;background:none;border-radius:15%/16%;aspect-ratio:405/360;overflow:hidden;color:#f8f1dd;cursor:pointer;font:inherit;transition:transform .12s,filter .12s;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.mtiles{--tw:min(27vw,118px);display:flex;gap:8px;direction:ltr;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px 2px 7px;margin:0 -2px}   /* one row, all nine tiles: swipe sideways; the fourth peeks in so it is plain there is more */
+.mtiles::-webkit-scrollbar{display:none}
+@media (hover:hover){.mtiles{scrollbar-width:thin;scrollbar-color:#c8943a transparent}.mtiles::-webkit-scrollbar{display:block;height:6px}.mtiles::-webkit-scrollbar-thumb{background:#c8943a;border-radius:3px}}
+.mtile{flex:0 0 var(--tw);scroll-snap-align:start;position:relative;display:block;padding:0;border:0;background:none;border-radius:15%/16%;aspect-ratio:405/360;overflow:hidden;color:#f8f1dd;cursor:pointer;font:inherit;transition:transform .12s,filter .12s;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
 .mtile img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;-webkit-user-drag:none}
 .mtile:active{transform:scale(.96);filter:brightness(1.18) drop-shadow(0 2px 4px rgba(0,0,0,.5))}
 .tl{position:absolute;left:6%;right:6%;bottom:4.5%;height:20.5%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.02;text-align:center;pointer-events:none}
-.tl b{font-size:clamp(10px,3vw,13px);font-weight:800;color:#fff7e2;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.6);white-space:nowrap}
-.tl small{font-size:clamp(6.5px,1.85vw,8.4px);font-weight:600;letter-spacing:.07em;color:#e9dcc0;text-shadow:0 1px 2px rgba(0,0,0,.9);white-space:nowrap}
+.tl b{font-size:calc(var(--tw)*.105);font-weight:800;color:#fff7e2;text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.6);white-space:nowrap}
+.tl small{font-size:calc(var(--tw)*.068);font-weight:600;letter-spacing:.07em;color:#e9dcc0;text-shadow:0 1px 2px rgba(0,0,0,.9);white-space:nowrap}
 
 /* the profile strip: who I am, the sound, the audio settings */
 .profile{display:flex;align-items:center;gap:8px;height:52px;padding:0 9px 0 14px;border:1.6px solid transparent;border-radius:26px;direction:ltr;background:linear-gradient(180deg,#14171d,#07090c) padding-box,var(--gb) border-box;box-shadow:inset 0 1px 0 rgba(255,236,170,.14),0 0 18px rgba(190,30,52,.25),0 6px 12px rgba(0,0,0,.5)}
@@ -122,3 +124,44 @@ button{-webkit-tap-highlight-color:transparent}
 /* the sheet over the game (end panels, pause): dark glass */
 .panel{background:rgba(3,4,7,.78)}
 @media (max-width:340px){.hero{padding:0 6px}.hero-ic{width:24px}.hero-ic .gi{width:24px;height:24px}.hero-tx b{font-size:11px}.hero-tx small{letter-spacing:.04em}}
+
+/* ================= TROPHY CABINET (balls · stadiums · medals) =================
+   Cards frame the supplied artwork (assets/cabinet/*): a metallic gold edge, the picture, and a dark plate with the live name and state.
+   Selected = brighter gold edge, a glow and a check; locked = a padlock and the medal that opens it. Nothing here moves or blurs. */
+#app[data-screen=cabinet]{background:linear-gradient(180deg,rgba(4,6,10,.4) 0,rgba(4,6,10,.93) 20%,rgba(4,6,10,.93) 58%,rgba(5,12,6,.7) 100%),radial-gradient(ellipse 130% 26% at 50% 100%,rgba(88,170,36,.42),transparent 72%),#05070b url(../assets/cinematic-stadium.webp) center top/cover no-repeat}
+.top:has(.cab-logo){align-items:flex-end;padding-bottom:8px;border-bottom:1px solid rgba(222,176,72,.5);background:linear-gradient(180deg,rgba(4,6,10,.15),rgba(4,6,10,.8)),#05070b url(../assets/cinematic-stadium.webp) center 8%/cover no-repeat;-webkit-backdrop-filter:none;backdrop-filter:none}
+.top:has(.cab-logo)>.icon{margin-bottom:20px}
+.cab-logo{display:block;width:min(27vw,108px);height:auto;margin:0 auto -8px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.7))}
+.cab-ttl{display:flex;align-items:center;justify-content:center;gap:8px;font-size:clamp(25px,7.4vw,32px);font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.75)}
+.cab-ttl .lau{display:grid}.cab-ttl .lau:last-child{transform:scaleX(-1)}
+.top:has(.cab-logo) p{margin-top:3px;color:#f0e6cf;font-weight:600;font-size:13.5px;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.body.cab{padding:14px 14px calc(26px + var(--sab))}
+#app[data-screen=cabinet] .tabs{gap:10px;margin:0 0 14px}
+#app[data-screen=cabinet] .tabs .chip{flex:1;max-width:132px;min-height:44px;padding:0 10px;border:1.3px solid rgba(222,176,72,.3);border-radius:999px;background:linear-gradient(180deg,#1c1f27,#0a0c10);color:#f4efe2;font-size:clamp(14px,4.2vw,17px);font-weight:800;box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
+#app[data-screen=cabinet] .tabs .chip.on{border-color:#fff0b2;background:linear-gradient(180deg,#ffe896 0%,#f0bd3c 52%,#c8901f 100%);color:#1d1403;box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 0 18px rgba(255,190,50,.45),0 4px 10px rgba(0,0,0,.5)}
+#app[data-screen=cabinet] .tabs .chip:focus-visible{outline:2px solid #fff3bd;outline-offset:2px}
+#app[data-screen=cabinet] .cab-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+.cab-item{position:relative;display:flex;flex-direction:column;width:100%;padding:0;overflow:hidden;border:1.5px solid transparent;border-radius:17px;background:linear-gradient(#07090d,#07090d) padding-box,var(--gb) border-box;color:#fff;font:inherit;text-align:center;cursor:pointer;box-shadow:0 8px 16px rgba(0,0,0,.55);transition:transform .12s,box-shadow .2s}
+.cab-item:active{transform:scale(.985)}
+.cab-item:focus-visible{outline:2px solid #fff3bd;outline-offset:3px}
+.cab-art{display:block;aspect-ratio:1.93;overflow:hidden;background:#05070b}
+.cab-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
+.cab-plate{position:relative;z-index:1;flex:1;display:grid;align-content:center;justify-items:center;gap:1px;margin:-5px 6px 6px;padding:5px 8px 6px;min-height:46px;border:1.3px solid transparent;border-radius:14px;background:linear-gradient(180deg,rgba(19,21,27,.97),rgba(6,7,10,.98)) padding-box,var(--gb) border-box;box-shadow:inset 0 1px 0 rgba(255,236,170,.1)}
+.cab-item strong{font-size:clamp(15px,4.4vw,18px);font-weight:900;line-height:1.15;color:#fff}
+.cab-item small{display:flex;align-items:center;justify-content:center;gap:5px;max-width:100%;font-size:clamp(11.5px,3.3vw,13px);font-weight:500;line-height:1.25;color:#cdb784}
+.cab-item small .gi{width:15px;height:15px}.cab-item.lock small .gi{width:16px;height:16px}
+.cab-item.on{border-width:2px;background:linear-gradient(#07090d,#07090d) padding-box,linear-gradient(180deg,#fff3b8,#ffc83c 48%,#f0a91c) border-box;box-shadow:0 0 0 1px rgba(255,214,102,.5),0 0 22px 3px rgba(255,186,48,.55),0 10px 20px rgba(0,0,0,.6)}
+.cab-item.on .cab-plate{background:linear-gradient(180deg,rgba(34,26,10,.97),rgba(10,8,4,.98)) padding-box,linear-gradient(180deg,#fff3b8,#ffc83c 50%,#f0a91c) border-box;box-shadow:inset 0 0 14px rgba(255,190,50,.22)}
+.cab-item.on small{color:#ffd45e;font-weight:700}
+.cab-tick{position:absolute;inset-inline-start:11px;top:50%;transform:translateY(-50%);display:grid}
+.cab-tick .gi{width:26px;height:26px;stroke-width:2.6;filter:drop-shadow(0 0 6px rgba(255,200,60,.75))}
+.cab-item.lock .cab-art img{filter:brightness(.84) saturate(.92)}
+.cab-item.lock small{color:#d6c394}
+#app[data-screen=cabinet] .body.cab>.note{margin:16px 4px 0;color:#eadfc4;font-size:14px;line-height:1.5;text-align:start}
+#app[data-screen=cabinet] .medal{border:1px solid rgba(222,176,72,.28);background:linear-gradient(180deg,rgba(20,22,28,.92),rgba(8,9,12,.94))}
+#app[data-screen=cabinet] .medal.done{border-color:rgba(255,206,92,.75);background:linear-gradient(180deg,rgba(46,35,12,.9),rgba(14,11,5,.94))}
+#app[data-screen=cabinet] .medal .bar b{background:linear-gradient(90deg,#c8901f,#ffd45e)}
+/* an odd last card (the champions' ball) is a little wider, as in the approved design, so its requirement fits on one line */
+#app[data-screen=cabinet] .cab-grid>.cab-item:last-child:nth-child(odd){grid-column:1/-1;justify-self:start;width:58%}
+#app[data-screen=cabinet] .cab-grid>.cab-item:last-child:nth-child(odd) .cab-art{aspect-ratio:2.35}
+@media (min-width:600px){.cab-item strong{font-size:19px}}

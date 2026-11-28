@@ -22,6 +22,9 @@ const TAB_ICON={
 export function cabinetFeature(C){const {S,show,top,store,intro,audio,asset=p=>p}=C;
   const own=()=>ownedOf(S.stats);
   S.look=parseLook(store.get('look'),own());S.seen=parseSeen(store.get('seen'));
+  /* a medal is news only when a game earns it. What the player had already earned when the app opened (old games, or medals that are new in
+     this version and that old games already completed) is known: it is in the cabinet, and is never announced at the end of some other game. */
+  {const known=freshMedals(S.stats,S.seen);if(known.length){S.seen=[...S.seen,...known.map(m=>m.id)];store.set('seen',JSON.stringify(S.seen))}}
   /* the prizes the player has been shown (with the reveal). Never stored before: whatever is open already counts as shown. */
   const rawRevealed=store.get('revealed',null);   /* null: never stored (the app's store answers '' unless told otherwise) */
   S.revealed=parseRevealed(rawRevealed,own());if(rawRevealed==null)store.set('revealed',JSON.stringify(S.revealed));
@@ -34,7 +37,9 @@ export function cabinetFeature(C){const {S,show,top,store,intro,audio,asset=p=>p
   const refreshLook=()=>{S.look=parseLook(JSON.stringify(S.look),own());saveLook()};
   /** the medals earned since the player was last told about them; they count as told from now on */
   function fresh(){const f=freshMedals(S.stats,S.seen);if(f.length){S.seen=[...S.seen,...f.map(m=>m.id)];store.set('seen',JSON.stringify(S.seen))}return f}
-  const lines=f=>f.slice(0,3).map(m=>`🏅 ${esc(m.title)}${m.opens?' · נפתח פרס חדש בארון הגביעים':''}`).concat(f.length>3?[`ועוד ${f.length-3} מדליות בארון הגביעים`]:[]);
+  const lines=f=>f.slice(0,3).map(m=>`מדליה: ${esc(m.title)}${m.opens?' · נפתח פרס חדש בארון הגביעים':''}`).concat(f.length>3?[`ועוד ${f.length-3} מדליות בארון הגביעים`]:[]);
+  /** the medals a game has just earned, as rows of the same look as the cabinet's (the prize itself is not named: it is shown in the cabinet) */
+  const rows=f=>!f.length?'':SHEET+`<div class="res-medals">${f.slice(0,3).map(m=>`<div class="medal done res-medal unlock" role="group" aria-label="מדליה חדשה: ${esc(m.title)}"><img class="mcap" src="${esc(asset(badgePath(m.id)))}" alt="" width="244" height="170" decoding="async"><div class="mbody"><div class="mtx"><small class="new">מדליה חדשה</small><strong>${esc(m.title)}</strong>${m.opens?'<small>נפתח פרס חדש בארון הגביעים</small>':''}</div></div><span class="mst" aria-hidden="true">${DONE_SVG}</span></div>`).join('')}${f.length>3?`<p class="res-more">ועוד ${f.length-3} מדליות בארון הגביעים</p>`:''}</div>`;
   const look=()=>({skin:ballById(S.look.ball).skin,field:S.look.field});
 
   function screen(tab='balls'){const o=own(),meds=medalsOf(S.stats),done=meds.filter(m=>m.done).length,prizes=BALLS.length+FIELDS.length-3,open=o.balls.size+o.fields.size-3-pending().length;
@@ -75,4 +80,4 @@ export function cabinetFeature(C){const {S,show,top,store,intro,audio,asset=p=>p
     setTimeout(()=>ov&&ov.querySelector('[data-act=pick]')?.focus({preventScroll:true}),1900)}
   /** the stats were wiped: the medals can be earned and announced again */
   const reset=()=>{S.seen=[];store.set('seen','[]');S.revealed=[];saveRevealed();refreshLook()};
-  return {screen,fresh,lines,look,refreshLook,reset,pending,shown}}
+  return {screen,fresh,lines,rows,look,refreshLook,reset,pending,shown}}

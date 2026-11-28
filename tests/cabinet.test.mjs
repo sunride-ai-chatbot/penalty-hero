@@ -86,3 +86,24 @@ test('a player who had prizes before the reveal existed gets none of them as new
   C.S.stats.wins=50;C.S.stats.prac={...emptyStats().prac,bestStreak:5};assert.deepEqual(cab.pending(),['field:dusk','ball:retro'],'what opens after that is news, in the order of the medals');
   cab.reset();assert.deepEqual(JSON.parse(store.m.revealed),[]);
 });
+
+test('a medal is news only when a game earns it: what the player had already earned when the app opened is known, never announced after another game',()=>{
+  const store={m:{},get(k,d=''){return this.m[k]??d},set(k,v){this.m[k]=v}};
+  const S={stats:{...emptyStats(),wins:5,goals:3}};
+  const cab=cabinetFeature({S,show(){},top:()=>'',store,intro(){},toast(){},asset:p=>'/assets/'+p});
+  assert.deepEqual(cab.fresh().map(m=>m.id),[],'five wins were earned in earlier games: not announced after this one');
+  assert.deepEqual(JSON.parse(store.m.seen),['wins1','wins5'],'they count as known from the start');
+  S.stats.wins=10;assert.deepEqual(cab.fresh().map(m=>m.id),['wins10'],'a medal this game earns is told');
+  assert.deepEqual(cab.fresh().map(m=>m.id),[],'and only once');
+});
+
+test('the medals a game earned are drawn as cabinet-style rows with their own badge, no emoji, the prize not named, three at most',()=>{
+  const store={m:{},get(k,d=''){return this.m[k]??d},set(k,v){this.m[k]=v}};
+  const S={stats:{...emptyStats()}};const cab=cabinetFeature({S,show(){},top:()=>'',store,intro(){},toast(){},asset:p=>'/assets/'+p});
+  assert.equal(cab.rows([]),'','no medals, no block');
+  S.stats={...emptyStats(),wins:25,goals:100,saves:30,shutouts:3};const f=cab.fresh();assert.ok(f.length>3,'enough news to need the "and more" line');
+  const html=cab.rows(f);assert.equal((html.match(/class="medal done res-medal unlock"/g)||[]).length,3);assert.match(html,new RegExp('ועוד '+(f.length-3)+' מדליות'));
+  assert.ok(html.includes('/assets/cabinet/medals/b-'+badgeKey(f[0].id)+'.webp'),'the badge of the medal');assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(html),'no emoji');
+  assert.ok(!/כדור (ניאון|זהב)/.test(html),'the prize is shown in the cabinet, not spoiled here');assert.match(html,/נפתח פרס חדש בארון הגביעים/);assert.ok(html.includes('id="mdCoin"'),'the gold check is drawn with its own gradients');
+  assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(cab.lines(f).join(' ')),'the toast text has no emoji either');
+});

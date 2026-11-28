@@ -1,0 +1,115 @@
+# Builds assets/tiles/cpu.webp and net.webp (the gold gamepad and globe) from the frame and dark leather of settings.webp. Needs numpy, opencv and Pillow.
+import numpy as np,cv2
+from PIL import Image
+import os
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets','tiles')+os.sep
+S=2
+def gold(mask,light=(-.5,-.7,.55),B=6):
+    m=(mask>.5).astype(np.uint8)
+    d=cv2.distanceTransform(m,cv2.DIST_L2,5).astype(np.float32)
+    h=np.clip(d/(B*S),0,1);h=np.sin(h*np.pi/2)*B*S*.9
+    h=cv2.GaussianBlur(h,(0,0),1.6)
+    gx=cv2.Sobel(h,cv2.CV_32F,1,0,ksize=3)/8;gy=cv2.Sobel(h,cv2.CV_32F,0,1,ksize=3)/8
+    n=np.dstack([-gx*3.0,-gy*3.0,np.ones_like(h)]);n/=np.linalg.norm(n,axis=2,keepdims=True)
+    L=np.array(light,np.float32);L/=np.linalg.norm(L)
+    dif=np.clip((n*L).sum(2),0,1)
+    Hh=L+np.array([0,0,1],np.float32);Hh/=np.linalg.norm(Hh);spec=np.clip((n*Hh).sum(2),0,1)**38
+    H,W=m.shape;yy=np.linspace(0,1,H)[:,None]
+    s=np.clip(.18+.72*dif+.12*(1-yy),0,1)
+    ramp=np.array([[70,44,8],[150,96,16],[214,152,34],[255,214,98],[255,244,190]],np.float32);xs=np.array([0,.3,.55,.8,1])
+    col=np.dstack([np.interp(s,xs,ramp[:,i]) for i in range(3)])
+    col=col+spec[...,None]*np.array([255,240,190],np.float32)*.7
+    rim=np.clip(1-d/(1.6*S),0,1)[...,None]
+    col=col*(1-.45*rim)
+    return np.clip(col,0,255),cv2.GaussianBlur(mask.astype(np.float32),(0,0),1.1)
+def shape_circle(canvas,c,r,v=1):cv2.circle(canvas,c,r,v,-1,cv2.LINE_AA)
+K=.64
+def p(n):return int(round(n*S*K))
+def gamepad():
+    W,H=405*S,300*S;M=np.zeros((H,W),np.float32)
+    cx,cy=W//2,int(H*.52)
+    body=np.zeros_like(M)
+    cv2.rectangle(body,(cx-p(190)//1,cy-p(80)),(cx+p(190)//1,cy+p(25)),1,-1)
+    for sx in (-1,1):
+        cv2.ellipse(body,(cx+sx*p(150),cy-p(18)),(p(70),p(78)),0,0,360,1,-1)
+        cv2.ellipse(body,(cx+sx*p(140),cy+p(48)),(p(50),p(82)),sx*-24,0,360,1,-1)
+    body=cv2.GaussianBlur(body,(0,0),7);body=(body>.5).astype(np.float32)
+    det=np.zeros_like(M)
+    # d-pad
+    dx,dy=cx-p(122),cy-p(30);cv2.rectangle(det,(dx-p(17),dy-p(52)),(dx+p(17),dy+p(52)),1,-1);cv2.rectangle(det,(dx-p(52),dy-p(17)),(dx+p(52),dy+p(17)),1,-1)
+    # buttons
+    bx,by=cx+p(122),cy-p(30)
+    for ox,oy in ((0,-40),(0,40),(-40,0),(40,0)):cv2.circle(det,(bx+ox*S,by+oy*S),p(19),1,-1,cv2.LINE_AA)
+    # sticks
+    for sx in (-1,1):cv2.circle(det,(cx+sx*p(52),cy+p(34)),p(31),1,-1,cv2.LINE_AA)
+    # centre pills
+    for sx in (-1,1):cv2.ellipse(det,(cx+sx*p(26),cy-p(62)),(p(14),p(7)),0,0,360,1,-1,cv2.LINE_AA)
+    gap=cv2.dilate(det,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(p(15),p(15))))
+    mask=np.clip(body*(1-gap)+det,0,1)
+    # stick inner ring (cut) for depth
+    for sx in (-1,1):
+        ring=np.zeros_like(M);cv2.circle(ring,(cx+sx*p(52),cy+p(34)),p(18),1,-1,cv2.LINE_AA);rg=cv2.dilate(ring,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(p(7),p(7))))-ring
+        mask=np.clip(mask-rg,0,1)
+    return mask
+def globe():
+    W,H=405*S,300*S;M=np.zeros((H,W),np.float32);cx,cy=W//2,H//2;r=p(118)
+    cv2.circle(M,(cx,cy),r,1,-1,cv2.LINE_AA)
+    cut=np.zeros_like(M);t=int(p(8))
+    cv2.line(cut,(cx,cy-r),(cx,cy+r),1,t,cv2.LINE_AA);cv2.line(cut,(cx-r,cy),(cx+r,cy),1,t,cv2.LINE_AA)
+    cv2.ellipse(cut,(cx,cy),(int(r*.52),r),0,0,360,1,t,cv2.LINE_AA)
+    for k in (-.5,.5):
+        y=int(cy+k*r);hw=int(np.sqrt(r*r-(k*r)**2));cv2.ellipse(cut,(cx,y),(hw,int(r*.16)),0,0 if k>0 else 180,180 if k>0 else 360,1,t,cv2.LINE_AA)
+    mask=M*(1-np.clip(cut,0,1))
+    # orbit ring (a tilted ellipse band) around the globe
+    ring=np.zeros_like(M);cv2.ellipse(ring,(cx,cy),(int(r*1.30),int(r*.30)),-20,0,360,1,int(p(12)),cv2.LINE_AA)
+    return mask,ring
+def tile(name,accent,icon_fn):
+    base=np.asarray(Image.open(R+'settings.webp').convert('RGBA')).copy();h,w=base.shape[:2]
+    rgb=cv2.cvtColor(base[...,:3],cv2.COLOR_RGB2BGR)
+    # erase the gear: inpaint every bright pixel in the icon zone
+    zone=np.zeros((h,w),np.uint8);zone[20:235,60:345]=1
+    bright=(cv2.cvtColor(rgb,cv2.COLOR_BGR2GRAY)>46).astype(np.uint8)*zone
+    bright=cv2.dilate(bright,np.ones((9,9),np.uint8))
+    clean=cv2.inpaint(rgb,bright,9,cv2.INPAINT_TELEA)
+    clean=cv2.GaussianBlur(clean,(0,0),.6)
+    rng=np.random.default_rng(3);noise=rng.normal(0,2.2,(h,w,1)).astype(np.float32)
+    clean=np.clip(clean.astype(np.float32)+noise*(bright[...,None]>0),0,255)
+    art=cv2.cvtColor(clean.astype(np.uint8),cv2.COLOR_BGR2RGB).astype(np.float32)
+    # accent glow behind the icon
+    yy,xx=np.mgrid[0:h,0:w];g=np.exp(-(((xx-w/2)/120)**2+((yy-128)/95)**2))[...,None]
+    art=art*(1-.55*g)+np.array(accent,np.float32)*.55*g*np.array([1,1,1],np.float32)*(.55+.0)
+    art=np.clip(art,0,255)
+    res=icon_fn()
+    # render icon pieces at 2x then shrink
+    layers=res if isinstance(res,tuple) else (res,)
+    big=np.zeros((300*S,405*S,3),np.float32);alpha=np.zeros((300*S,405*S),np.float32)
+    shadow=np.zeros((300*S,405*S),np.float32);glow=np.zeros((300*S,405*S),np.float32)
+    for mk in layers:
+        col,a=gold(mk);aa=a[...,None];big=big*(1-aa)+col*aa;alpha=np.clip(alpha+a*(1-alpha),0,1)
+        shadow=np.maximum(shadow,mk);glow=np.maximum(glow,mk)
+    sh=cv2.GaussianBlur(shadow,(0,0),9*S/2);sh=np.roll(np.roll(sh,10*S//2,0),5*S//2,1)
+    gl=cv2.GaussianBlur(glow,(0,0),16*S/2)
+    def down(x):return cv2.resize(x,(405,300),interpolation=cv2.INTER_AREA)
+    big_s=down(big);al_s=down(alpha);sh_s=down(sh);gl_s=down(gl)
+    # place into the tile: icon canvas (405x300) sits at top, y offset -10
+    oy=-42;out=art.copy()
+    def put(layer,y0=oy):
+        L=np.zeros((h,w)+layer.shape[2:],np.float32);ys=max(0,y0);ye=min(h,y0+300)
+        L[ys:ye,:405 if w>=405 else w]=layer[ys-y0:ye-y0,:min(405,w)];return L
+    SH=put(sh_s);GL=put(gl_s);AL=put(al_s);BG=put(big_s)
+    out=out*(1-.62*SH[...,None])
+    out=out+GL[...,None]*np.array(accent,np.float32)*.22+GL[...,None]*np.array([255,190,60],np.float32)*.10
+    out=out*(1-AL[...,None])+BG*AL[...,None]
+    final=np.dstack([np.clip(out,0,255).astype(np.uint8),base[...,3]])
+    # keep original frame/plate: take pixels outside the icon zone from the original
+    keep=np.ones((h,w),np.float32);keep[18:238,60:345]=0
+    keep=cv2.GaussianBlur(keep,(0,0),2);orig=base.astype(np.float32)
+    f=final.astype(np.float32);f[...,:3]=orig[...,:3]*keep[...,None]+f[...,:3]*(1-keep[...,None]);f[...,3]=orig[...,3]
+    Image.fromarray(np.clip(f,0,255).astype(np.uint8),'RGBA').save(R+name+'.webp',quality=90,method=6,lossless=False)
+tile('cpu',(150,24,40),gamepad)
+tile('net',(20,90,150),globe)
+# preview with neighbours
+ims=[Image.open(R+f+'.webp').convert('RGB') for f in ['cpu','net','settings','prac']]
+m=Image.new('RGB',(820,740))
+for k,i in enumerate(ims):m.paste(i.resize((400,int(400*i.height/i.width))),((k%2)*410,(k//2)*370))
+m.save('/tmp/home-tiles-preview.png')

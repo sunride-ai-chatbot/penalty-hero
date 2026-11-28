@@ -166,7 +166,7 @@ input[type=text]:focus{outline:2px solid var(--go);outline-offset:1px;border-col
 
 /* trophy cabinet */
 .cab-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.end .unlock{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:rgba(233,196,106,.14);border:1px solid rgba(233,196,106,.5);color:var(--ink);font-size:15px;text-align:start}
+
 
 /* the cup tree */
 .tree{position:relative;width:100%;max-width:560px;margin:0 auto;aspect-ratio:900/880}

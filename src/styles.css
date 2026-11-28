@@ -166,11 +166,6 @@ input[type=text]:focus{outline:2px solid var(--go);outline-offset:1px;border-col
 
 /* trophy cabinet */
 .cab-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.cab-medals{display:grid;gap:8px}.medal{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:rgba(5,8,12,.5)}
-.medal.done{border-color:rgba(233,196,106,.6);background:rgba(233,196,106,.1)}.medal .mk{font-size:24px;width:30px;text-align:center;flex:none;color:var(--muted)}
-.medal>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.medal strong{font-size:15px}.medal small{font-size:12.5px;color:var(--gold)}
-.medal .bar{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}.medal .bar b{display:block;height:100%;background:var(--go)}.medal.done .bar b{background:var(--gold)}
-.medal .cnt{font-size:13.5px;color:var(--muted);flex:none}
 .end .unlock{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:rgba(233,196,106,.14);border:1px solid rgba(233,196,106,.5);color:var(--ink);font-size:15px;text-align:start}
 
 /* the cup tree */

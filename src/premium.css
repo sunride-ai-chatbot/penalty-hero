@@ -128,18 +128,7 @@ button{-webkit-tap-highlight-color:transparent}
 /* ================= TROPHY CABINET (balls · stadiums · medals) =================
    Cards frame the supplied artwork (assets/cabinet/*): a metallic gold edge, the picture, and a dark plate with the live name and state.
    Selected = brighter gold edge, a glow and a check; locked = a padlock and the medal that opens it. Nothing here moves or blurs. */
-#app[data-screen=cabinet]{background:linear-gradient(180deg,rgba(4,6,10,.4) 0,rgba(4,6,10,.93) 20%,rgba(4,6,10,.93) 58%,rgba(5,12,6,.7) 100%),radial-gradient(ellipse 130% 26% at 50% 100%,rgba(88,170,36,.42),transparent 72%),#05070b url(../assets/cinematic-stadium.webp) center top/cover no-repeat}
-.top:has(.cab-logo){align-items:flex-end;padding-bottom:8px;border-bottom:1px solid rgba(222,176,72,.5);background:linear-gradient(180deg,rgba(4,6,10,.15),rgba(4,6,10,.8)),#05070b url(../assets/cinematic-stadium.webp) center 8%/cover no-repeat;-webkit-backdrop-filter:none;backdrop-filter:none}
-.top:has(.cab-logo)>.icon{margin-bottom:20px}
-.cab-logo{display:block;width:min(27vw,108px);height:auto;margin:0 auto -8px;filter:drop-shadow(0 6px 12px rgba(0,0,0,.7))}
-.cab-ttl{display:flex;align-items:center;justify-content:center;gap:8px;font-size:clamp(25px,7.4vw,32px);font-weight:900;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.75)}
-.cab-ttl .lau{display:grid}.cab-ttl .lau:last-child{transform:scaleX(-1)}
-.top:has(.cab-logo) p{margin-top:3px;color:#f0e6cf;font-weight:600;font-size:13.5px;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .body.cab{padding:14px 14px calc(26px + var(--sab))}
-#app[data-screen=cabinet] .tabs{gap:10px;margin:0 0 14px}
-#app[data-screen=cabinet] .tabs .chip{flex:1;max-width:132px;min-height:44px;padding:0 10px;border:1.3px solid rgba(222,176,72,.3);border-radius:999px;background:linear-gradient(180deg,#1c1f27,#0a0c10);color:#f4efe2;font-size:clamp(14px,4.2vw,17px);font-weight:800;box-shadow:0 4px 10px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)}
-#app[data-screen=cabinet] .tabs .chip.on{border-color:#fff0b2;background:linear-gradient(180deg,#ffe896 0%,#f0bd3c 52%,#c8901f 100%);color:#1d1403;box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 0 18px rgba(255,190,50,.45),0 4px 10px rgba(0,0,0,.5)}
-#app[data-screen=cabinet] .tabs .chip:focus-visible{outline:2px solid #fff3bd;outline-offset:2px}
 #app[data-screen=cabinet] .cab-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
 .cab-item{position:relative;display:flex;flex-direction:column;width:100%;padding:0;overflow:hidden;border:1.5px solid transparent;border-radius:17px;background:linear-gradient(#07090d,#07090d) padding-box,var(--gb) border-box;color:#fff;font:inherit;text-align:center;cursor:pointer;box-shadow:0 8px 16px rgba(0,0,0,.55);transition:transform .12s,box-shadow .2s}
 .cab-item:active{transform:scale(.985)}
@@ -160,9 +149,6 @@ button{-webkit-tap-highlight-color:transparent}
 .cab-item.lock .cab-art::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(34px,11vw,52px);font-weight:900;color:rgba(214,197,150,.55);text-shadow:0 2px 10px rgba(0,0,0,.9)}
 .cab-item.lock small{color:#d6c394}
 #app[data-screen=cabinet] .body.cab>.note{margin:16px 4px 0;color:#eadfc4;font-size:14px;line-height:1.5;text-align:start}
-#app[data-screen=cabinet] .medal{border:1px solid rgba(222,176,72,.28);background:linear-gradient(180deg,rgba(20,22,28,.92),rgba(8,9,12,.94))}
-#app[data-screen=cabinet] .medal.done{border-color:rgba(255,206,92,.75);background:linear-gradient(180deg,rgba(46,35,12,.9),rgba(14,11,5,.94))}
-#app[data-screen=cabinet] .medal .bar b{background:linear-gradient(90deg,#c8901f,#ffd45e)}
 /* an odd last card (the champions' ball) is a little wider, as in the approved design, so its requirement fits on one line */
 #app[data-screen=cabinet] .cab-grid>.cab-item:last-child:nth-child(odd){grid-column:1/-1;justify-self:start;width:58%}
 #app[data-screen=cabinet] .cab-grid>.cab-item:last-child:nth-child(odd) .cab-art{aspect-ratio:2.35}
@@ -211,3 +197,59 @@ button{-webkit-tap-highlight-color:transparent}
 .setname{display:block;width:100%;box-sizing:border-box;height:48px;margin:6px 0 0;padding:0 14px;border-radius:14px;border:1.5px solid rgba(222,176,72,.6);background:rgba(255,255,255,.05);color:#fff7e2;font-size:18px;font-weight:700;text-align:start;outline:none}
 .setname:focus{box-shadow:0 0 0 2px rgba(198,242,78,.55)}
 .setsub{display:block;margin-top:8px;font-size:12.5px;line-height:1.35;color:#cdb784}
+
+/* ================= TROPHY CABINET: the stadium header, the glass showcase, the metallic tabs and the achievement rows =================
+   Artwork in assets/cabinet/medals: bg (stadium and floodlights), logo (the embroidered crest on a transparent ground), showcase (glass cases and trophies),
+   b-*.webp (one badge for each medal, with its red corner), grass. Everything that is a number or a word is live text; progress comes from the player's stats. */
+#app[data-screen=cabinet]{background:#050914 url(../assets/cabinet/medals/bg.webp) no-repeat center top/100% auto;background-attachment:local}
+#app[data-screen=cabinet] .top.cabh{position:relative;display:block;flex:none;height:calc(270px + var(--sat));padding:0;border:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;overflow:visible;z-index:2}
+#app[data-screen=cabinet] .top.cabh .icon{position:fixed;z-index:8;top:calc(var(--sat) + 14px);width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:50%;border:1.6px solid #e0b038;color:#f6d36b;background:radial-gradient(circle at 36% 28%,#2c2518,#0b0a07);box-shadow:0 0 14px rgba(240,180,50,.38),0 3px 8px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.16)}
+#app[data-screen=cabinet] .top.cabh .icon.back{right:12px}#app[data-screen=cabinet] .top.cabh .icon.mute{left:12px}
+.cab-logo{position:absolute;left:50%;top:calc(var(--sat) + 2px);width:min(30vw,118px);height:auto;transform:translateX(-50%);filter:drop-shadow(0 8px 14px rgba(0,0,0,.65));z-index:3}
+.cab-plate{position:absolute;left:50%;top:calc(var(--sat) + 104px);width:min(68%,270px);height:46px;transform:translateX(-50%);clip-path:polygon(5% 0,95% 0,100% 100%,0 100%);background:linear-gradient(180deg,#f3f6fb 0%,#97a5bf 28%,#46526c 52%,#b7c3d8 100%);z-index:2;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+.cab-plate h1{position:absolute;inset:2.5px;margin:0;display:grid;place-items:center;clip-path:polygon(5% 0,95% 0,100% 100%,0 100%);background:linear-gradient(180deg,#18223a 0%,#0a1020 55%,#04060d 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.cab-plate h1 span{font-size:clamp(25px,7.6vw,31px);font-weight:900;line-height:1;background:linear-gradient(180deg,#fff6c0 0%,#f9d04a 42%,#d79a16 72%,#b4770d 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1.5px 0 #4a2c02) drop-shadow(0 0 9px rgba(255,190,60,.35))}
+.cab-sub{position:absolute;left:0;right:0;top:calc(var(--sat) + 156px);margin:0;text-align:center;font-size:14px;font-weight:700;color:#f4f1ea;text-shadow:0 1px 6px #000,0 0 14px rgba(0,0,0,.85);z-index:2;white-space:nowrap}
+.dotsep{font-style:normal;margin:0 7px;color:#f6c533}
+.cab-case{position:absolute;left:0;right:0;bottom:0;z-index:1}
+.cab-show{display:block;width:calc(100% - 12px);height:auto;margin:0 auto;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 90%,transparent);mask-image:linear-gradient(180deg,transparent 0,#000 24%,#000 90%,transparent)}
+.dome{position:absolute;bottom:46px;width:27%;height:118px;border:1.5px solid rgba(255,255,255,.3);border-bottom:0;border-radius:50% 50% 0 0/80% 80% 0 0;background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.015) 72%);box-shadow:inset 0 0 20px rgba(255,60,80,.3),0 0 14px rgba(255,50,70,.38)}
+.dome.l{left:2.5%}.dome.r{right:2.5%}
+.body.cab{padding:6px 14px calc(0px + var(--sab));position:relative;z-index:2;display:flex;flex-direction:column;flex:1 0 auto}
+#app[data-screen=cabinet] .tabs{display:flex;gap:8px;margin:0 0 16px}
+#app[data-screen=cabinet] .tabs .chip{flex:1;display:flex;flex-direction:row-reverse;align-items:center;justify-content:center;gap:7px;min-height:50px;padding:0 6px;border:1.6px solid transparent;border-radius:26px;color:#f4efe2;font-size:clamp(14px,4.1vw,17px);font-weight:800;white-space:nowrap;
+  background:linear-gradient(180deg,#1b2744,#0a1122 60%,#070c18) padding-box,linear-gradient(180deg,#b3c2de,#4a5a80 45%,#242f4c 70%,#8396bd) border-box;box-shadow:0 6px 12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14)}
+#app[data-screen=cabinet] .tabs .chip svg{flex:none;display:block}
+#app[data-screen=cabinet] .tabs .chip.on{color:#1b1204;background:linear-gradient(180deg,#ffe58f 0%,#f4bd33 52%,#c68c16 100%) padding-box,linear-gradient(180deg,#fff9d2,#e5a92c) border-box;box-shadow:0 0 22px rgba(255,185,40,.5),inset 0 1px 0 rgba(255,255,255,.85),0 6px 12px rgba(0,0,0,.5)}
+#app[data-screen=cabinet] .tabs .chip:focus-visible{outline:2px solid #fff3bd;outline-offset:2px}
+.cab-end{flex:none;height:96px;margin:auto -14px 0;background:url(../assets/cabinet/medals/grass.webp) center bottom/100% auto no-repeat;pointer-events:none}
+
+/* the achievement rows: dark metallic navy, a red corner (in the badge picture), a gold bar, a gold medal when done */
+.cab-medals{display:grid;gap:10px}
+.medal{position:relative;display:flex;align-items:center;direction:ltr;height:88px;padding:0 6px 0 132px;border:1.5px solid transparent;border-radius:17px;overflow:hidden;gap:6px;
+  background:linear-gradient(180deg,#0b1730,#070e1e 55%,#050a14) padding-box,linear-gradient(180deg,#8d9cba,#46536f 40%,#222b42 70%,#6f7f9f) border-box;
+  box-shadow:0 7px 14px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.1),inset 0 -12px 20px rgba(0,0,0,.35)}
+.medal::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,rgba(60,120,230,.2) 0%,rgba(30,70,150,.06) 38%,transparent 62%),linear-gradient(180deg,rgba(150,190,255,.1),transparent 36%)}
+.medal.done{background:linear-gradient(180deg,#10264a,#0a1932 52%,#060e1f) padding-box,linear-gradient(180deg,#c3d1ec,#5b70a0 36%,#2b3a60 66%,#98abd2) border-box;
+  box-shadow:0 0 0 1px rgba(70,140,255,.3),0 0 18px rgba(55,125,255,.32),0 7px 14px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.2),inset 0 -12px 20px rgba(0,0,0,.3)}
+.medal::after{content:"";position:absolute;left:0;top:0;width:50px;height:34px;pointer-events:none;z-index:1;background:linear-gradient(125deg,#ff5560 0%,#e0222f 38%,#8f0f1c 100%);clip-path:polygon(0 0,100% 0,0 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.mcap{position:absolute;left:0;top:0;height:100%;width:auto;max-width:none;-webkit-mask-image:linear-gradient(90deg,#000 62%,transparent);mask-image:linear-gradient(90deg,#000 62%,transparent);pointer-events:none}
+.medal:not(.done) .mcap{filter:saturate(.78) brightness(.8)}
+.mbody{position:relative;flex:1;min-width:0}
+.mtop{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.medal .cnt{flex:none;padding-top:3px;font-size:14px;font-weight:700;color:#e3e8f3;letter-spacing:.02em}
+.mtx{direction:rtl;text-align:right;min-width:0}
+.medal .mtx strong{display:block;font-size:clamp(15.5px,4.3vw,17.5px);font-weight:800;line-height:1.16;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.medal .mtx small{display:block;margin-top:1px;font-size:clamp(12.5px,3.6vw,14px);font-weight:700;color:#f3c23c}
+.mbar{position:relative;height:10px;margin-top:7px;border-radius:6px;background:linear-gradient(180deg,#141822,#2b303c);box-shadow:inset 0 1px 3px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.07)}
+.mbar b{position:absolute;left:0;top:0;bottom:0;width:var(--p);min-width:0;border-radius:6px;overflow:hidden;transform-origin:left center;background:linear-gradient(180deg,#fff4ae 0%,#f9cf3d 38%,#e1a217 70%,#b87a0b 100%);box-shadow:0 0 10px rgba(255,200,60,.6)}
+.mbar b[style*="--p:0%"]{display:none}
+.mbar b::after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;transform:translateX(-130%);background:linear-gradient(100deg,transparent,rgba(255,255,255,.8),transparent)}
+.medal.vis .mbar b{animation:mbIn .9s cubic-bezier(.2,.8,.2,1) both}
+.medal.vis .mbar b::after{animation:mbSheen 2.2s ease-in-out .9s 2}
+@keyframes mbIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes mbSheen{from{transform:translateX(-130%)}to{transform:translateX(420%)}}
+.mst{flex:none;width:36px;display:grid;place-items:center;margin-left:4px}
+.mst svg{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.mst .ring{display:block;width:34px;height:34px;border-radius:50%;border:2.5px solid rgba(214,223,240,.85);background:radial-gradient(circle at 36% 28%,rgba(255,255,255,.12),rgba(0,0,0,.5));box-shadow:inset 0 2px 5px rgba(0,0,0,.7),0 0 6px rgba(150,180,255,.22)}
+@media (prefers-reduced-motion:reduce){.medal.vis .mbar b,.medal.vis .mbar b::after{animation:none}}

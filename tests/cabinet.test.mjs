@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {BALLS,FIELDS,MEDALS,askOf} from '../src/core/rewards.js';
+import {BALLS,FIELDS,MEDALS,askOf,medalsOf} from '../src/core/rewards.js';
 import {emptyStats} from '../src/core/stats.js';
-import {cabinetFeature,artPath} from '../src/ui/cabinet-ui.js';
+import {cabinetFeature,artPath,badgeKey,badgePath} from '../src/ui/cabinet-ui.js';
 const root=new URL('../',import.meta.url);
 
 test('every real ball and stadium id has its own card picture (no invented or renamed ids)',()=>{
@@ -36,7 +36,7 @@ test('balls: the chosen one has the check, the locked ones the padlock and their
   for(const x of it)assert.ok(x.inner.includes(`/assets/cabinet/balls/${x.id}.webp`)&&x.inner.includes('<strong>'),x.id+' picture and live name');
   for(const id of ['classic','neon','retro'])assert.ok(by(id).inner.includes(BALLS.find(b=>b.id===id).name),id+' shows its name once it is open');
   assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(html.replace(/<main[\s\S]*?<\/main>/,m=>m)),'no emoji stands in for artwork');
-  assert.match(html,/<img class="cab-logo"/);assert.equal((html.match(/class="laurel"/g)||[]).length,2);assert.match(html,new RegExp('מדליות מתוך '+MEDALS.length));
+  assert.match(html,/<img class="cab-logo" src="[^"]*cabinet\/medals\/logo\.webp"/);assert.match(html,/<div class="cab-plate"><h1><span>ארון גביעים<\/span><\/h1><\/div>/);assert.match(html,/cabinet\/medals\/showcase\.webp/);assert.ok(!html.includes('laurel'),'the old laurel header is gone');assert.match(html,new RegExp('מדליות מתוך '+MEDALS.length));
 });
 
 test('stadiums: the same states, "לפי הקבוצה" keeps its note, and a locked field shows its original requirement',()=>{
@@ -49,9 +49,22 @@ test('stadiums: the same states, "לפי הקבוצה" keeps its note, and a loc
   for(const x of it)assert.ok(x.inner.includes(`/assets/cabinet/stadiums/${x.id}.webp`));
 });
 
-test('the medals tab is unchanged: every medal with its progress, the prize it opens, and the count',()=>{
+test('the medals tab: every medal with its own badge, progress bar, prize and the count',()=>{
   const {html}=draw({wins:25},{ball:'classic',field:'auto'},'medals');
   assert.equal((html.match(/class="medal/g)||[]).length,MEDALS.length);assert.match(html,/ניצחון ראשון/);assert.match(html,/פרס: כדור זהב/);assert.match(html,/פרס: \?\?\?/,'a prize that is not open is a question mark');assert.ok(!html.includes('כדור קרח'));assert.match(html,/10\/10/);assert.ok(!html.includes('cab-item'));
+  assert.equal((html.match(/class="medal done"/g)||[]).length,medalsOf({...emptyStats(),wins:25}).filter(m=>m.done).length,'done rows are marked');
+  assert.equal((html.match(/role="progressbar"/g)||[]).length,MEDALS.length);assert.equal((html.match(/class="mst"[ >]/g)||[]).length,MEDALS.length);
+  assert.ok(/class="mst" aria-hidden="true"><svg/.test(html),'a finished medal shows the gold check');assert.ok(html.includes('class="ring"'),'an unfinished one shows an empty ring');
+});
+
+test('every medal has its own badge picture on disk, and nothing else stands in for it',()=>{
+  for(const m of MEDALS){const k=badgeKey(m.id);assert.ok(fs.existsSync(new URL('../assets/cabinet/medals/b-'+k+'.webp',import.meta.url)),m.id+' has a badge b-'+k+'.webp');assert.equal(badgePath(m.id),'cabinet/medals/b-'+k+'.webp');}
+  for(const f of ['bg','logo','showcase','grass'])assert.ok(fs.existsSync(new URL('../assets/cabinet/medals/'+f+'.webp',import.meta.url)),f+'.webp exists');
+});
+
+test('the progress bar is the real, capped value: never a hard-coded example',()=>{
+  const none=draw({},{ball:'classic',field:'auto'},'medals').html,some=draw({wins:7},{ball:'classic',field:'auto'},'medals').html;
+  assert.match(none,/--p:0%/);assert.match(some,/--p:70%/,'7 of 10 wins is 70%');assert.match(some,/7\/10/);assert.ok(!/class="medal done"/.test(none),'nobody has finished anything');
 });
 
 test('a saved choice that is not open any more falls back; open prizes are kept',()=>{

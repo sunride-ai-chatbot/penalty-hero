@@ -16,6 +16,9 @@ import {cabinetFeature} from './cabinet-ui.js';
 import {settingsFeature} from './settings-ui.js';
 import {qualityLevel} from '../core/settings.js';
 import {verdict,MAX_POINTS,SESSION} from '../core/practice.js';
+import {ic,laurel} from './icons.js';
+import {tilesHtml} from './home-tiles.js';
+import {shareText,renderCard,shareResult} from './share-card.js';
 import {drawCup,settleRound,opponentOf,roundName,ROUNDS} from '../core/bracket.js';
 import {treeHtml} from './tree-ui.js';
 
@@ -38,8 +41,9 @@ export function startApp(root,{audio,haptics=null}){
   const inviteLink=code=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',code);return u.href};
   function show(name,html,setup){try{leave&&leave()}catch(e){console.error(e)}leave=null;screen=name;root.dataset.screen=name;root.innerHTML=html;root.scrollTop=0;leave=setup?setup(root)||null:null}
   const $=s=>root.querySelector(s);
-  const top=(title,back,sub='')=>`<header class="top">${back?`<button type="button" class="icon back" data-back aria-label="חזרה">›</button>`:'<span></span>'}<div><h1>${esc(title)}</h1>${sub?`<p>${sub}</p>`:''}</div><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${audio.muted?'🔇':'🔊'}</button></header>`;
-  root.addEventListener('click',e=>{const m=e.target.closest('[data-mute]');if(m){audio.unlock();audio.setMuted(!audio.muted);for(const b of root.querySelectorAll('[data-mute]')){b.textContent=audio.muted?'🔇':'🔊';b.setAttribute('aria-pressed',audio.muted)}}});
+  const muteIcon=()=>ic(audio.muted?'mute':'sound',{size:22});
+  const top=(title,back,sub='')=>`<header class="top">${back?`<button type="button" class="icon back" data-back aria-label="חזרה">${ic('back',{size:22})}</button>`:'<span></span>'}<div><h1>${esc(title)}</h1>${sub?`<p>${sub}</p>`:''}</div><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${muteIcon()}</button></header>`;
+  root.addEventListener('click',e=>{const m=e.target.closest('[data-mute]');if(m){audio.unlock();audio.setMuted(!audio.muted);for(const b of root.querySelectorAll('[data-mute]')){b.innerHTML=muteIcon();b.setAttribute('aria-pressed',audio.muted)}}});
   root.addEventListener('pointerdown',()=>audio.unlock(),{passive:true});
   root.addEventListener('pointerup',()=>audio.unlock(),{passive:true});
   root.addEventListener('click',()=>audio.unlock(),{capture:true});
@@ -47,20 +51,44 @@ export function startApp(root,{audio,haptics=null}){
   const toast=(text,ms=2600)=>{const t=document.createElement('div');t.className='toast';t.textContent=text;document.body.append(t);setTimeout(()=>t.remove(),ms)};
 
   /* ---------- 1–3: opening, name, mode ---------- */
+  /* the training result: the crest over a dark glass panel, the score, three numbers, a record banner only when it is true, share, again, exit */
+  const bullsText=n=>n===1?'בול אחד':`${n} בולים`;
+  const practicePanel=(v,news)=>`<div class="end ${v.good?'good':'bad'} practice-result" role="dialog" aria-label="תוצאות אימון"><img class="result-logo" src="${ASSET('penalty-crest.webp')}" alt="Penalty Hero">
+      <button type="button" class="res-x" data-act="home" aria-label="יציאה">${ic('close',{size:18})}</button>
+      <p class="res-label">תוצאות אימון</p>
+      <div class="res-score"><button type="button" class="res-share" id="share" aria-label="שתף תוצאה">${ic('share',{size:20})}<span>שתף תוצאה</span></button><div class="res-points"><span class="num"><i>${v.score}</i></span><span class="lab">נקודות מתוך ${MAX_POINTS}</span></div></div>
+      <div class="res-stats"><div>${ic('target',{size:26})}<b>דיוק ${v.stats.accuracy}%</b></div><div>${ic('ball',{size:26})}<b>${bullsText(v.stats.bulls)}</b></div><div>${ic('gauge',{size:26})}<b>ממוצע ${v.stats.avgCm} ס״מ</b></div></div>
+      ${v.record?`<div class="res-banner">${laurel({h:46})}<b>שיא חדש!</b>${laurel({h:46})}</div>`:`<p class="res-best">השיא שלך: <b>${v.best}</b> מתוך ${MAX_POINTS}</p>`}
+      <p class="res-verdict">${esc(v.verdict)}</p>${news.map(l=>`<p class="unlock">${l}</p>`).join('')}
+      <button type="button" class="btn big" data-act="again">${ic('play',{size:24})}<span>עוד סבב</span></button><button type="button" class="btn ghost" data-act="home">${ic('exit',{size:22})}<span>יציאה</span></button><p class="res-status" role="status"></p></div>`;
+  /* the picture is drawn as soon as the panel shows, so the share sheet opens at once when the button is pressed (phones want it inside the tap) */
+  function wireShare(p,v){const card=renderCard(v.share.card,{bg:ASSET('cinematic-stadium.webp'),crest:ASSET('penalty-crest.webp')}).catch(e=>{console.error(e);return null});
+    if(debug)window.__shareCard=card;
+    const btn=p.querySelector('#share'),status=p.querySelector('.res-status'),say=t=>{status.textContent=t};
+    btn.onclick=async()=>{if(btn.getAttribute('aria-busy')==='true')return;btn.setAttribute('aria-busy','true');
+      try{const how=await shareResult({blob:await card,text:v.share.text,url:v.share.url});
+        if(how==='clipboard')say('התוצאה הועתקה, אפשר להדביק');else if(how==='download')say('התמונה נשמרה במכשיר');else if(how==='none')say('השיתוף לא נתמך כאן');else say('')}
+      finally{btn.removeAttribute('aria-busy')}}}
   function intro(){S.mode=null;
+    /* the invitation decides what the main action is; the other hero button is always "against the computer" */
+    const primary=S.cupInvite?'cupjoin':S.invite?'net':'cpu';
+    const heroes=S.cupInvite?[['cupjoin','red','הצטרף לליגה','JOIN THE LEAGUE','people'],['cpu','cream','מול המחשב','VS COMPUTER','gamepad']]
+      :S.invite?[['net','red','הצטרף לדו־קרב','JOIN THE DUEL','globe'],['cpu','cream','מול המחשב','VS COMPUTER','gamepad']]
+      :[['cpu','red','מול המחשב','VS COMPUTER','gamepad'],['net','cream','מול חבר ברשת','ONLINE MATCH','globe']];
+    const hero=([mode,tone,he,en,icon])=>`<button type="button" class="hero ${tone}" data-mode="${mode}"><span class="hero-ic">${ic(icon,{size:40,cls:tone==='cream'?'dark':''})}</span><span class="hero-tx"><b>${he}</b><small dir="ltr">${en}</small></span><span class="hero-go">${ic('play',{size:24,cls:tone==='cream'?'dark':''})}</span></button>`;
     show('intro',`<video class="intro-video" muted loop playsinline webkit-playsinline autoplay preload="auto" poster="${ASSET('cinematic-stadium.webp')}" src="${ASSET('penalty-intro.mp4')}"></video><div class="intro-shade"></div>
       <div class="intro-body"><img class="intro-logo" src="${ASSET('penalty-crest.webp')}" width="440" height="370" alt="Penalty Hero"><h1 class="sr">Penalty Hero</h1>
-      <form class="card intro-card" autocomplete="off">${S.cupInvite?`<p class="invite">הוזמנת לליגת חברים · מתחילים ב־<bdi>${cup.hhmm(S.cupInvite.at)}</bdi></p>`:S.invite?`<p class="invite">הוזמנת לדו־קרב · חדר <bdi dir="ltr">${S.invite}</bdi></p>`:''}
-        <label for="playerName">שם השחקן</label><input id="playerName" name="nickname" type="text" maxlength="24" placeholder="איך קוראים לך?" value="${esc(S.name)}" enterkeyhint="done" autocapitalize="words" spellcheck="false">
-        ${S.cupInvite?`<button type="submit" class="btn big" data-mode="cupjoin">הצטרף לליגת החברים</button><button type="button" class="btn ghost" data-mode="cpu">מול המחשב</button>`:S.invite?`<button type="submit" class="btn big" data-mode="net">הצטרף לדו־קרב</button><button type="button" class="btn ghost" data-mode="cpu">מול המחשב</button>`
-          :`<button type="submit" class="btn big" data-mode="cpu">מול המחשב</button><button type="button" class="btn big alt" data-mode="net">מול חבר ברשת</button>`}
-
-      </form><div class="more" role="group" aria-label="עוד מצבים"><button type="button" class="chip hot" data-mode="cup"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M5 8v12h14V8M8 8V4h8v4"/></svg><span>ליגת חברים</span></button><button type="button" class="chip" data-mode="king"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l5 5 4-7 4 7 5-5-2 13H5z"/></svg><span>מלך הפנדלים</span></button><button type="button" class="chip" data-mode="tour"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h5v5H3zM16 4h5v5h-5zM8 15h8v5H8zM5 9v3h14V9M12 12v3"/></svg><span>טורניר נוקאאוט</span></button><button type="button" class="chip" data-mode="surv"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12c0-7 8-7 9 0s9 7 9 0-8-7-9 0-9 7-9 0"/></svg><span>הישרדות</span></button><button type="button" class="chip" data-mode="daily"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v15H4zM8 3v6M16 3v6M4 11h16"/></svg><span>אתגר יומי</span></button><button type="button" class="chip" data-mode="prac"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l9-9"/></svg><span>תרגול</span></button><button type="button" class="chip" data-mode="cabinet"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4M17 5h4v3a4 4 0 0 1-4 4M12 14v5M7 21h10"/></svg><span>ארון גביעים</span></button><button type="button" class="chip" data-mode="stats"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V12h4v8M10 20V8h4v12M16 20V3h4v17"/></svg><span>הסטטיסטיקה שלי</span></button></div><footer class="intro-foot"><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${audio.muted?'🔇':'🔊'}</button><button type="button" class="icon" data-mode="settings" aria-label="הגדרות">⚙️</button><span>Penalty Hero · גרסה <bdi dir="ltr">${VERSION}</bdi></span></footer></div>`,
+      <div class="dock">${S.cupInvite?`<p class="invite">הוזמנת לליגת חברים · מתחילים ב־<bdi>${cup.hhmm(S.cupInvite.at)}</bdi></p>`:S.invite?`<p class="invite">הוזמנת לדו־קרב · חדר <bdi dir="ltr">${S.invite}</bdi></p>`:''}
+        <div class="heroes">${heroes.map(hero).join('')}</div>
+        <div class="mtiles" role="group" aria-label="מצבי משחק">${tilesHtml(ASSET)}</div>
+        <form class="profile" autocomplete="off"><span class="pf-user" aria-hidden="true">${ic('user',{size:30})}</span><label class="sr" for="playerName">שם השחקן</label><input id="playerName" name="nickname" type="text" dir="auto" maxlength="24" placeholder="איך קוראים לך?" value="${esc(S.name)}" enterkeyhint="done" autocapitalize="words" spellcheck="false"><span class="pf-sep" aria-hidden="true"></span>
+          <button type="button" class="pf-btn mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${muteIcon()}</button><button type="button" class="pf-btn" data-mode="settings" aria-label="הגדרות שמע">${ic('note',{size:22})}</button></form>
+        <p class="ver">Penalty Hero · גרסה <bdi dir="ltr">${VERSION}</bdi></p></div></div>`,
     el=>{const v=el.querySelector('video'),play=()=>{const p=v.play();p&&p.catch&&p.catch(()=>{})};play();const vis=()=>{document.hidden?v.pause():play()};document.addEventListener('visibilitychange',vis);el.addEventListener('pointerdown',play,{passive:true});
       const input=el.querySelector('#playerName');input.addEventListener('input',()=>setName(input.value));
       const choose=mode=>{setName(input.value);if((mode==='cup'||mode==='cupjoin')&&!S.name){toast('כתוב את שמך כדי להצטרף לליגה');input.focus();return}S.mode=mode;if(mode==='stats')return statsScreen();if(mode==='cabinet')return cab.screen();if(mode==='settings')return settings.screen();if(mode==='king')return cup.kingScreen(intro);if(mode==='cup')return cup.home();if(mode==='cupjoin')return cup.register(S.cupInvite);if(mode==='daily')return daily();pickMine()};
-      el.querySelector('form').addEventListener('submit',e=>{e.preventDefault();choose(e.submitter?.dataset.mode||(S.invite?'net':'cpu'))});
-      for(const b of el.querySelectorAll('button[data-mode][type=button]'))b.addEventListener('click',()=>choose(b.dataset.mode));
+      el.querySelector('form.profile').addEventListener('submit',e=>{e.preventDefault();choose(primary)});   /* the keyboard's "done" starts the main action */
+      for(const b of el.querySelectorAll('button[data-mode]'))b.addEventListener('click',()=>choose(b.dataset.mode));
       return()=>{document.removeEventListener('visibilitychange',vis);v.pause();v.removeAttribute('src');v.load()}})}
 
   /* ---------- 4: country → league → club ---------- */
@@ -155,9 +183,9 @@ export function startApp(root,{audio,haptics=null}){
     S.mode='tour';if(debug){window.__tour=T;window.__tourShow=()=>tournament(T)}const rd=Math.min(T.round,ROUNDS-1),over=T.over,known=!over&&(T.round>0||T.peek),op=known?clubById(opponentOf(T,rd)):null,won=T.champion===T.my;
     /* the columns that appeared since this screen was last drawn pop in: the draw shows the first one, every played round the next */
     const level=over?5:(T.peek||T.round>0)?T.round+1:0,before=T.shownLevel??0,fresh=[];for(let r=before;r<Math.min(level,4);r++)fresh.push(r);T.shownLevel=level;
-    const {tree,results,champion}=treeHtml(T,{clubById,fresh});
+    const {tree,results,champion}=treeHtml(T,{clubById,fresh,asset:ASSET});
     show('cup',top('טורניר נוקאאוט',true,over?(won?'אלופים!':'הטורניר הסתיים'):roundName(rd)).replace('<h1>טורניר נוקאאוט</h1>',`<h1><img class="tour-logo" src="${ASSET('penalty-crest.webp')}" alt="טורניר נוקאאוט"></h1>`)+`<main class="body center">${tree}
-      ${over?`<p class="tree-next">${won?'זכית בגביע! 🏆':`האלופה: <strong>${esc(champion||'')}</strong>`}</p><button type="button" class="btn big" id="new">טורניר חדש</button><button type="button" class="btn ghost" id="home">יציאה</button>`
+      ${over?`<p class="tree-next">${won?'זכית בגביע!':`האלופה: <strong>${esc(champion||'')}</strong>`}</p><button type="button" class="btn big" id="new">טורניר חדש</button><button type="button" class="btn ghost" id="home">יציאה</button>`
         :`<p class="tree-next">${known?`היריבה: <strong>${esc(op.name)}</strong> <bdi>${op.str}</bdi>`:'כל המשחקים של שמינית הגמר יוגרלו עכשיו'}</p>
           <div class="card"><button type="button" class="btn big" id="go">${known?'המשך':'הגרל את המשחקים'}</button><p class="note">מנצחים בדו־קרב מעפילים לשלב הבא. מפסידים: הטורניר נגמר. אחרי כל דו־קרב נחשפות התוצאות של שאר המשחקים והעמודה הבאה בעץ.</p></div>`}
       ${results?`<div class="card rounds">${results}</div>`:''}</main>`,el=>{
@@ -196,7 +224,10 @@ export function startApp(root,{audio,haptics=null}){
         const A=buildSide(my,sa,{participant:nameOrDefault()}),B=buildSide(op,sb,{twin:op.id===my.id,participant:'המחשב'});
         game({sides:{a:A,b:B},me:'a',first:'a',exit:intro,runner:({arena,audio,hud,signal})=>runPractice({arena,audio,sides:{a:A,b:B},hud,signal}),custom:{end(res){
           const record=recordPractice(S.stats,res)&&res.points>0;saveStats();
-          return {practice:true,score:res.points,good:res.accuracy>=60,title:`${res.points} נקודות מתוך ${MAX_POINTS}`,lines:[`${verdict(res.accuracy)} · דיוק ${res.accuracy}% · ${res.bulls} בולים · ממוצע ${res.avgCm} ס״מ מהמטרה`,record?'שיא חדש!':`השיא שלך: ${S.stats.pracBest}`],buttons:[['share','שתף תוצאה',async()=>{const data={title:'Penalty Hero',text:`${nameOrDefault()} · ${res.points}/${MAX_POINTS} נקודות · דיוק ${res.accuracy}% · ${res.bulls} בולים · ממוצע ${res.avgCm} ס״מ מהמטרה`,url:new URL('../../',import.meta.url).href};try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e.name==='AbortError')return}try{await navigator.clipboard.writeText(data.text+' '+data.url);toast('התוצאה הועתקה')}catch(e){window.prompt('העתק את התוצאה',data.text+' '+data.url)}},'alt',true],['again','עוד סבב',practice],['home','יציאה',intro,'ghost']]}}}})}})}
+          const text=shareText({name:S.name,points:res.points,max:MAX_POINTS,accuracy:res.accuracy,bulls:res.bulls,avgCm:res.avgCm,record});
+          return {practice:true,score:res.points,good:res.accuracy>=60,title:`${res.points} נקודות מתוך ${MAX_POINTS}`,verdict:verdict(res.accuracy),record,best:S.stats.pracBest,stats:{accuracy:res.accuracy,bulls:res.bulls,avgCm:res.avgCm},
+            share:{text,url:new URL('../../',import.meta.url).href,card:{points:res.points,max:MAX_POINTS,accuracy:res.accuracy,bulls:res.bulls,avgCm:res.avgCm,name:S.name,record,best:S.stats.pracBest}},
+            lines:[],buttons:[['again','עוד סבב',practice],['home','יציאה',intro,'ghost']]}}}})}})}
   /* the daily challenge: the same keeper and the same dice for everybody today, five kicks */
   function dailySetup(key){const rng=makeRng('daily:'+key+':clubs'),all=Object.values(getCatalog().clubs).sort((a,b)=>a.id<b.id?-1:1);const my=all[Math.floor(rng()*all.length)];
     const near=all.filter(c=>c.id!==my.id).sort((a,b)=>Math.abs(a.str-my.str)-Math.abs(b.str-my.str)).slice(0,6);return {my,op:near[Math.floor(rng()*near.length)]}}
@@ -216,7 +247,7 @@ export function startApp(root,{audio,haptics=null}){
   /* ---------- 8: the duel ---------- */
   function game({sides,me,first,net=null,R=null,again=null,exit,runner=null,custom=null}){const other=me==='a'?'b':'a';let arena=null,ac=new AbortController(),over=false;
     const row=k=>`<div class="hud-row" data-side="${k}">${crestOf(sides[k].club)}<div class="hud-names"><strong>${esc(sides[k].club.short||sides[k].club.name)}</strong><small>${esc(sides[k].participant)}${k===me?' · אתה':''}</small></div><span class="marks" aria-hidden="true"></span><b class="score">0</b></div>`;
-    show('game',`<div class="hud"><div class="hud-side"><button type="button" class="icon" id="quit" aria-label="יציאה מהדו־קרב">✕</button><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${audio.muted?'🔇':'🔊'}</button></div><div class="hud-rows">${row(me)}${row(other)}</div></div>
+    show('game',`<div class="hud"><div class="hud-side"><button type="button" class="icon" id="quit" aria-label="יציאה מהדו־קרב">${ic('close',{size:20})}</button><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${muteIcon()}</button></div><div class="hud-rows">${row(me)}${row(other)}</div></div>
       <div class="arena" id="arena"></div><div class="who" id="who" aria-live="polite"></div><div class="panel" id="panel" hidden></div>`,el=>{
       const release=keepAwake();const guard=e=>{if(net&&!over){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);
       arena=createArena(el.querySelector('#arena'),{debug,audio,force2d,look:()=>cab.look(),quality:()=>({level:qualityLevel(S.set.quality,S.qAuto),auto:S.set.quality==='auto'&&(!debug||params.has('adapt'))}),onQuality:l=>{S.qAuto=Math.max(S.qAuto,l);store.set('qAuto',String(S.qAuto))}});if(debug)window.__ph={arena,sides,me,net};audio.bedOn();
@@ -242,8 +273,9 @@ export function startApp(root,{audio,haptics=null}){
       const failed=message=>{if(over)return;stop();const p=el.querySelector('#panel');p.hidden=false;p.innerHTML=`<div class="end bad"><h2>המשחק הופסק</h2><p>${esc(message)}</p><button type="button" class="btn big" id="home">חזרה למסך הפנדלים</button></div>`;p.querySelector('#home').onclick=()=>{if(R)R.fail=null;exit()}};
       if(R)R.fail=failed;
       (runner?runner({arena,audio,hud,signal:ac.signal}):runDuel({arena,audio,sides,me,first,net,hud,signal:ac.signal})).then(res=>{over=true;audio.bedOff();if(!runner){audio.finale();recordDuel(S.stats,{won:res.won,conceded:res.score[other]});saveStats();if(res.won)audio.win();if(net)net.finish()}else saveStats();let news=[];if(!custom)news=cab.lines(cab.fresh());
-        if(custom){const v=custom.end(res),p=el.querySelector('#panel');news=cab.lines(cab.fresh());p.hidden=false;if(v.good&&runner)audio.win();p.innerHTML=`<div class="end ${v.good?'good':'bad'} ${v.practice?'practice-result':''}">${v.practice?`<img class="result-logo" src="${ASSET('penalty-crest.webp')}" alt="Penalty Hero"><div class="result-label">תוצאות אימון</div><h2 class="result-score" dir="ltr">${v.score}<small> / ${MAX_POINTS}</small></h2><p>נקודות</p>`:`<h2>${esc(v.title)}</h2>`}${v.lines.map(l=>`<p class="note">${l}</p>`).join('')}${news.map(l=>`<p class="unlock">${l}</p>`).join('')}${v.buttons.map(([id,label,fn,cls,keep])=>`<button type="button" class="btn ${cls==='ghost'?'ghost':cls==='alt'?'big alt':'big'}" data-act="${id}">${esc(label)}</button>`).join('')}</div>`;
-          for(const b of v.buttons)p.querySelector(`[data-act="${b[0]}"]`).onclick=()=>{b[4]?b[2]():(over=true,b[2]())};return}
+        if(custom){const v=custom.end(res),p=el.querySelector('#panel');news=cab.lines(cab.fresh());p.hidden=false;if(v.good&&runner)audio.win();p.innerHTML=v.practice?practicePanel(v,news):`<div class="end ${v.good?'good':'bad'}"><h2>${esc(v.title)}</h2>${v.lines.map(l=>`<p class="note">${l}</p>`).join('')}${news.map(l=>`<p class="unlock">${l}</p>`).join('')}${v.buttons.map(([id,label,fn,cls,keep])=>`<button type="button" class="btn ${cls==='ghost'?'ghost':cls==='alt'?'big alt':'big'}" data-act="${id}">${esc(label)}</button>`).join('')}</div>`;
+          if(v.practice)wireShare(p,v);
+          for(const b of v.buttons)for(const node of p.querySelectorAll(`[data-act="${b[0]}"]`))node.onclick=()=>{b[4]?b[2]():(over=true,b[2]())};return}
         const p=el.querySelector('#panel');p.hidden=false;const paintEnd=(status='')=>{p.innerHTML=`<div class="end ${res.won?'good':'bad'}"><h2>${res.won?'ניצחת בדו־קרב!':'הפסדת בדו־קרב'}</h2>
             <p class="final"><bdi>${esc(sides[me].club.short||sides[me].club.name)}</bdi> <span dir="rtl"><b>${res.score[me]}</b> : <b>${res.score[other]}</b></span> <bdi>${esc(sides[other].club.short||sides[other].club.name)}</bdi></p>
             ${news.map(l=>`<p class="unlock">${l}</p>`).join('')}${status?`<p class="note" role="status">${esc(status)}</p>`:''}<button type="button" class="btn big" id="again">משחק חוזר</button><button type="button" class="btn big alt" id="swap">החלף קבוצה</button><button type="button" class="btn ghost" id="home">יציאה למסך הפנדלים</button></div>`;
@@ -268,6 +300,7 @@ export function startApp(root,{audio,haptics=null}){
      the first kick needs are fetched now, so the duel opens without a long wait. Failures here are silent — the arena
      loads the same files itself and reports what is missing. */
   const warmUp=()=>{import('../../assets/penalties29/demo3d/preload.js').then(m=>m.preloadStadium()).catch(()=>{});import('../../assets/penalties29/demo3d/penalty.js').catch(()=>{})};
-  const boot=()=>loadCatalog().then(()=>{if(S.my&&!clubById(S.my))S.my=null;intro();setTimeout(warmUp,400)},e=>{console.error(e);retry('לא הצלחנו לטעון את נתוני הקבוצות. בדקו את החיבור.',()=>{show('boot','<div class="boot"><p>טוען…</p></div>');boot()},()=>location.reload())});
+  let readyDone;const ready=new Promise(r=>readyDone=r);   /* the opening film waits for this: 'ok' once the home screen stands, 'error' when the catalogue could not load */
+  const boot=()=>loadCatalog().then(()=>{if(S.my&&!clubById(S.my))S.my=null;intro();setTimeout(warmUp,400);readyDone('ok')},e=>{console.error(e);readyDone('error');retry('לא הצלחנו לטעון את נתוני הקבוצות. בדקו את החיבור.',()=>{show('boot','<div class="boot"><p>טוען…</p></div>');boot()},()=>location.reload())});
   boot();
-  return {state:S,go:{intro,pickMine,opponent,before,lobby}}}
+  return {state:S,go:{intro,pickMine,opponent,before,lobby},ready}}

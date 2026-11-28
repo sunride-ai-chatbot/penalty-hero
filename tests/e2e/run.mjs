@@ -25,24 +25,34 @@ async function playOut(pages,limitMs=240000){const seen=pages.map(()=>({takers:[
     if(ended===pages.length)break;await pages[0].waitForTimeout(60)}
   return seen}
 
-await step('opening: logo over the looping video, the “שם השחקן” box, two modes; no network service → unavailable, no fake link',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE);await p.waitForSelector('#playerName');
+await step('opening: logo over the looping video, the “שם השחקן” box, two hero actions, nine tiles; no network service → unavailable, no fake link',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE);await p.waitForSelector('#playerName');
   assert.equal(await p.title(),'Penalty Hero');assert.equal(await p.textContent('label[for=playerName]'),'שם השחקן');assert.equal(await p.getAttribute('#playerName','maxlength'),'24');assert.ok(await p.getAttribute('#playerName','placeholder'));
   const v=await p.evaluate(()=>{const v=document.querySelector('.intro-video');return {loop:v.loop,muted:v.muted,inline:v.playsInline,src:v.currentSrc||v.src}});assert.ok(v.loop&&v.muted&&v.inline&&/penalty-intro\.mp4/.test(v.src));
-  assert.ok(await p.isVisible('.intro-logo'));assert.deepEqual(await p.$$eval('.intro-card button',b=>b.map(x=>x.textContent)),['מול המחשב','מול חבר ברשת']);
+  assert.ok(await p.isVisible('.intro-logo'));assert.deepEqual(await p.$$eval('.heroes .hero b',b=>b.map(x=>x.textContent)),['מול המחשב','מול חבר ברשת'],'two hero actions, side by side');assert.deepEqual(await p.$$eval('.heroes .hero small',b=>b.map(x=>x.textContent)),['VS COMPUTER','ONLINE MATCH']);
+  assert.equal(await p.$$eval('.mtile img',b=>b.filter(i=>i.complete&&i.naturalWidth>300).length),9,'nine real tiles, with their artwork loaded');assert.equal(await p.$$eval('.intro-body svg:not([aria-hidden])',b=>b.length),0);assert.ok(await p.isVisible('.profile'));const hz=await p.evaluate(()=>[...document.querySelectorAll('.hero')].map(h=>{const t=h.querySelector('.hero-tx b'),r=document.createRange();r.selectNodeContents(t);const tr=r.getBoundingClientRect(),ic=h.querySelector('.hero-ic').getBoundingClientRect(),go=h.querySelector('.hero-go').getBoundingClientRect();return {fits:t.scrollWidth<=t.clientWidth+1,clearIc:tr.left>=ic.right-1,clearGo:tr.right<=go.left+1}}));assert.ok(hz.every(x=>x.fits&&x.clearIc&&x.clearGo),'the hero words never run under their icons: '+JSON.stringify(hz));assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no horizontal overflow');
   assert.equal(await p.getAttribute('link[rel=manifest]','href'),'app.webmanifest');assert.ok(await p.getAttribute('link[rel=apple-touch-icon]','href'));
   await p.fill('#playerName','א'.repeat(40));assert.equal((await p.inputValue('#playerName')).length,24);await p.fill('#playerName','נועה');await p.click('button[data-mode=net]');await pickClub(p,'il','il1','il:mhf');
   await p.waitForSelector('#app[data-screen=lobby]');assert.match(await p.textContent('.body'),/משחק ברשת לא מוגדר/);assert.equal(await p.$('#open'),null);assert.equal(await p.$('.linkbox'),null);await ctx.close()});
 
 await step('the opening film: the crest turns for five seconds over the game being built, a tap skips it, once per session',async()=>{const ctx=await phone(),p=await page(ctx);const t0=Date.now();await p.goto(BASE+'?debug=1&view=2d&splash=1');await p.waitForSelector('.splash video');
   const a=await p.evaluate(()=>{const v=document.querySelector('.splash video'),r=document.querySelector('.splash').getBoundingClientRect();return {src:v.currentSrc,muted:v.muted,inline:v.playsInline,loop:v.loop,poster:v.getAttribute('poster'),full:r.width===innerWidth&&r.height===innerHeight,z:getComputedStyle(document.querySelector('.splash')).zIndex,bg:getComputedStyle(document.querySelector('.splash')).backgroundColor,theme:document.querySelector('meta[name=theme-color]').content,on:document.documentElement.classList.contains('splash-on')}});
-  assert.ok(/penalty-splash\.mp4$/.test(a.src)&&a.muted&&a.inline&&!a.loop&&/penalty-splash\.webp$/.test(a.poster),'a muted inline film with a poster that plays once');assert.ok(a.on&&a.full&&+a.z>=500,'it covers the whole screen');assert.equal(a.bg,'rgb(219, 210, 196)');assert.equal(a.theme,'#dbd2c4','the status bar takes the film colour');
+  assert.ok(/penalty-splash\.mp4$/.test(a.src)&&a.muted&&a.inline&&!a.loop&&/penalty-splash\.webp$/.test(a.poster),'a muted inline film with a poster that plays once');assert.ok(a.on&&a.full&&+a.z>=500,'it covers the whole screen');assert.equal(a.bg,'rgb(244, 235, 221)','warm cream');assert.equal(a.theme.toLowerCase(),'#f4ebdd','the status bar takes the film colour');
+  const bar=await p.evaluate(()=>{const t=document.querySelector('.sp-track'),f=document.querySelector('.sp-fill');return {role:t.getAttribute('role'),now:t.getAttribute('aria-valuenow'),bg:getComputedStyle(f).backgroundImage.slice(0,40),border:getComputedStyle(t).borderTopColor,w:t.getBoundingClientRect().width}});assert.equal(bar.role,'progressbar');assert.ok(bar.w>150&&/gradient/.test(bar.bg),'a burgundy line');
+  await p.waitForTimeout(1500);const mid=await p.evaluate(()=>new DOMMatrix(getComputedStyle(document.querySelector('.sp-fill')).transform).a);assert.ok(mid>.1&&mid<.9,'the line is filling, not static ('+mid+')');
   await p.waitForFunction(()=>document.querySelector('.splash video').currentTime>1,null,{timeout:15000});
   const under=await p.evaluate(()=>({screen:document.querySelector('#app').dataset.screen,top:!!document.elementFromPoint(innerWidth/2,innerHeight/2).closest('.splash')}));assert.equal(under.screen,'intro','the game is already built underneath');assert.ok(under.top,'and hidden by the film');
-  await p.waitForSelector('.splash',{state:'detached',timeout:15000});const took=Date.now()-t0;assert.ok(took>4600&&took<12000,'the film runs its five seconds, then goes ('+took+' ms)');
+  await p.waitForFunction(()=>document.querySelector('.sp-track')?.getAttribute('aria-valuenow')==='100'||!document.querySelector('.splash'),null,{timeout:15000});await p.waitForSelector('.splash',{state:'detached',timeout:15000});const took=Date.now()-t0;assert.ok(took>4600&&took<12000,'the film runs its five seconds, then goes ('+took+' ms)');
   await p.waitForSelector('#playerName',{state:'visible'});assert.equal(await p.evaluate(()=>[document.documentElement.classList.contains('splash-on'),document.querySelector('meta[name=theme-color]').content,sessionStorage.getItem('ph.splashed')].join('|')),'false|#0b1016|1');
   await p.click('#playerName');await p.reload();await p.waitForSelector('#playerName');assert.equal(await p.evaluate(()=>[document.documentElement.classList.contains('splash-on'),getComputedStyle(document.querySelector('.splash')).display].join('|')),'false|none','plays once in a session');await ctx.close();
   const c2=await phone(),q=await page(c2);await q.goto(BASE+'?debug=1&view=2d&splash=1');await q.waitForSelector('.splash video');await q.waitForFunction(()=>document.querySelector('.splash video').currentTime>.3,null,{timeout:15000});const k0=Date.now();await q.touchscreen.tap(195,400);await q.waitForSelector('.splash',{state:'detached',timeout:3000});assert.ok(Date.now()-k0<1500,'a tap skips the film');
-  await q.waitForSelector('#playerName',{state:'visible'});await q.waitForTimeout(500);assert.equal(await q.evaluate(()=>document.querySelector('#app').dataset.screen),'intro','the tap that skipped the film pressed nothing underneath');await c2.close()});
+  await q.waitForSelector('#playerName',{state:'visible'});await q.waitForTimeout(500);assert.equal(await q.evaluate(()=>document.querySelector('#app').dataset.screen),'intro','the tap that skipped the film pressed nothing underneath');await c2.close();
+  // a slow catalogue: after the five seconds the line waits and says so; it never claims 100% before the game is ready
+  const c3=await phone(),w=await page(c3);let release;const gate=new Promise(r=>release=r);await w.route('**/catalog.json',async r=>{await gate;r.continue()});
+  await w.goto(BASE+'?debug=1&view=2d&splash=1');await w.waitForSelector('.splash video');await w.waitForTimeout(6200);
+  const slow=await w.evaluate(()=>({here:!!document.querySelector('.splash'),now:document.querySelector('.sp-track')?.getAttribute('aria-valuenow'),msg:document.querySelector('.sp-msg')?.textContent||'',screen:document.querySelector('#app').dataset.screen}));
+  assert.ok(slow.here&&slow.now!=='100'&&/טוען/.test(slow.msg),'the film is still there, honest about waiting: '+JSON.stringify(slow));release();await w.waitForSelector('.splash',{state:'detached',timeout:8000});await w.waitForSelector('#playerName',{state:'visible'});await c3.close();
+  // a failed catalogue: the film steps aside onto the game's own error screen with its retry button
+  const c4=await phone(),f=await page(c4);const n0=problems.length;await f.route('**/catalog.json',r=>r.abort());await f.goto(BASE+'?debug=1&view=2d&splash=1');await f.waitForSelector('#again',{state:'visible',timeout:8000});await f.waitForSelector('.splash',{state:'detached',timeout:3000});assert.equal(await f.evaluate(()=>!!document.querySelector('.splash')),false,'no film over the error');assert.ok(await f.isVisible('#again'),'the retry button is reachable');problems.splice(n0);/* those two console errors are the failure this test caused on purpose */await c4.close()});
 
 await step('country → league → club; the name is asked once, on the home screen only; the choice is kept',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE);await p.fill('#playerName','דני');await p.click('button[data-mode=cpu]');
   assert.ok((await p.$$('.tile[data-country]')).length>=9);assert.equal(await p.$('.tile[data-club]'),null,'no clubs before a country and a league are chosen');
@@ -53,8 +63,8 @@ await step('country → league → club; the name is asked once, on the home scr
   await p.reload();await p.waitForSelector('#playerName');assert.equal(await p.inputValue('#playerName'),'דני','the name is remembered');await ctx.close()});
 
 await step('the friends league wants the name, but only on the home screen',async()=>{const ctx=await phone();const p=await page(ctx,{local:true});await p.goto(BASE+'?debug=1&view=2d');await p.waitForSelector('#playerName');assert.equal(await p.inputValue('#playerName'),'');
-  await p.click('.chip[data-mode=cup]');await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>document.querySelector('#app').dataset.screen),'intro','no name, no league');assert.equal(await p.evaluate(()=>document.activeElement.id),'playerName','the field is focused');
-  await p.fill('#playerName','רוני');await p.click('.chip[data-mode=cup]');await p.waitForSelector('#app:not([data-screen=intro])');assert.equal(await p.$$eval('input[type=text]',e=>e.length),0);await ctx.close()});
+  await p.click('.mtile[data-mode=cup]');await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>document.querySelector('#app').dataset.screen),'intro','no name, no league');assert.equal(await p.evaluate(()=>document.activeElement.id),'playerName','the field is focused');
+  await p.fill('#playerName','רוני');await p.click('.mtile[data-mode=cup]');await p.waitForSelector('#app:not([data-screen=intro])');assert.equal(await p.$$eval('input[type=text]',e=>e.length),0);await ctx.close()});
 
 await step('the knockout league: a link, a countdown, two names in the places, the final, the trophy, the table',async()=>{const ctx=await phone();const A=await page(ctx,{local:true}),B=await page(ctx,{local:true});const at=Date.now()+30000;const url=(pid)=>BASE+`?debug=1&view=2d&pid=${pid}&cup=E2E${at%1000}&at=${at}`;
   await A.goto(url('aaaaaa01'));await B.goto(url('bbbbbb02'));await A.waitForSelector('#playerName');assert.match(await A.textContent('.invite'),/ליגת חברים/);
@@ -140,23 +150,23 @@ await step('two clients, one room: the link keeps the room, different clubs and 
   assert.match((await state(host)).scores,/a0:-----/);assert.ok(guest.url().includes('room='+code),'the same room, no new invitation');
   await guest.click('#quit');await guest.click('#leave');await host.waitForFunction(()=>/היריב עזב/.test(document.querySelector('#panel').innerText),null,{timeout:15000});await ctx.close()});
 
-await step('more ways to play: the chips, my numbers, survival ends on the first miss, the daily counts once, the cup runs a round',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE+'?debug');await p.waitForSelector('#playerName');
-  assert.deepEqual(await p.$$eval('.more .chip',b=>b.map(x=>x.textContent)),['ליגת חברים','מלך הפנדלים','טורניר נוקאאוט','הישרדות','אתגר יומי','תרגול','ארון גביעים','הסטטיסטיקה שלי']);await p.fill('#playerName','רוני');
+await step('more ways to play: the tiles, my numbers, survival ends on the first miss, the daily counts once, the cup runs a round',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE+'?debug');await p.waitForSelector('#playerName');
+  assert.deepEqual(await p.$$eval('.mtile .tl b',b=>b.map(x=>x.textContent)),['מלך הפנדלים','ארון גביעים','תרגול','אתגר יומי','הסטטיסטיקה שלי','ליגת חברים','טורניר נוקאאוט','הישרדות','הגדרות'],'all the modes, survival included');await p.fill('#playerName','רוני');
   const kickOnce=async(x,y,m,c=0)=>{await p.waitForFunction(()=>window.__ph&&window.__ph.arena._kick,null,{timeout:90000});await p.evaluate(([x,y,m,c])=>window.__ph.arena._kick(x,y,m,c),[x,y,m,c])};
   const stats=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('ph.stats')||'{}'));
-  await p.click('.chip[data-mode=stats]');await p.waitForSelector('#app[data-screen=stats]');assert.match(await p.textContent('.statlist'),/שיא הישרדות/);await p.click('[data-back]');await p.waitForSelector('#playerName');
+  await p.click('.mtile[data-mode=stats]');await p.waitForSelector('#app[data-screen=stats]');assert.match(await p.textContent('.statlist'),/שיא הישרדות/);await p.click('[data-back]');await p.waitForSelector('#playerName');
   // survival: a ball far outside is a miss; the run is over and the record saved
-  await p.click('.chip[data-mode=surv]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=surv]');await p.click('#go');
+  await p.click('.mtile[data-mode=surv]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=surv]');await p.click('#go');
   await kickOnce(5.2,3,.73,1);await p.waitForFunction(()=>{const e=document.querySelector('#panel .end');return e&&/לא הבקעת הפעם|שערים ברצף/.test(e.innerText)},null,{timeout:60000});
   let st=await stats();assert.equal(st.survRuns,1);assert.equal(st.shots,1);await p.click('[data-act=home]');await p.waitForSelector('#playerName');
   // daily: five kicks, counted once; the second visit is practice
-  await p.click('.chip[data-mode=daily]');await p.waitForSelector('#app[data-screen=daily]');await p.click('#go');
+  await p.click('.mtile[data-mode=daily]');await p.waitForSelector('#app[data-screen=daily]');await p.click('#go');
   for(let i=0;i<5;i++)await kickOnce([2.6,-2.5,.3,2.9,-1.2][i],[.6,1.7,1.1,.5,1.9][i],.73,[0,1,-1,0,0][i]);
   await p.waitForFunction(()=>/מתוך 5/.test(document.querySelector('#panel .end')?.innerText||''),null,{timeout:90000});st=await stats();const keys=Object.keys(st.daily.scores);assert.equal(keys.length,1);assert.equal(st.daily.streak,1);
   assert.match(await p.textContent('#panel'),/[🟩⬛]{5}/u);await p.click('[data-act=home]');await p.waitForSelector('#playerName');
-  await p.click('.chip[data-mode=daily]');await p.waitForSelector('#app[data-screen=daily]');assert.match(await p.textContent('#go'),/תרגול/);assert.match(await p.textContent('.card'),/היום קיבלת/);await p.click('[data-back]');
+  await p.click('.mtile[data-mode=daily]');await p.waitForSelector('#app[data-screen=daily]');assert.match(await p.textContent('#go'),/תרגול/);assert.match(await p.textContent('.card'),/היום קיבלת/);await p.click('[data-back]');
   // the cup: three rows, the first round is a real shoot-out
-  await p.click('.chip[data-mode=tour]');await p.waitForSelector('#app[data-screen=pick]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=cup]');
+  await p.click('.mtile[data-mode=tour]');await p.waitForSelector('#app[data-screen=pick]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=cup]');
   assert.equal((await p.$$('.tree .tn')).length,30,'sixteen clubs, then the winners of 8, 4 and 2 matches');assert.equal((await p.$$('.tree .tn.on')).length,1,'only my own club is shown before the draw');assert.equal(await p.$('.tn.pop'),null);assert.equal((await p.$$('.tree .tn.q')).length,29);assert.equal((await p.$$('.tree .tn.me')).length,1);
   assert.match(await p.textContent('.top p'),/שמינית גמר/);assert.equal(await p.textContent('#go'),'הגרל את המשחקים');await p.click('#go');await p.waitForSelector('.tn.opp');
   assert.equal((await p.$$('.tree .tn.on')).length,16,'the draw shows all sixteen clubs, the two outer columns');assert.equal((await p.$$('.tree .tn.on[data-r="0"]')).length,16);assert.equal((await p.$$('.tree .tn.pop')).length,16,'they pop in');assert.equal(await p.textContent('#go'),'המשך');assert.equal((await p.$$('.rround')).length,0,'no results before the first duel');
@@ -170,14 +180,14 @@ await step('more ways to play: the chips, my numbers, survival ends on the first
 
 await step('the trophy cabinet: locked and open prizes, a choice that is kept, a new stadium and ball in the scene, the medals told at the end',async()=>{const ctx=await phone();
   await ctx.addInitScript(()=>{if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify({v:1,played:12,wins:10}))});const p=await page(ctx);await p.goto(BASE+'?debug');await p.waitForSelector('#playerName');
-  await p.click('.chip[data-mode=cabinet]');await p.waitForSelector('#app[data-screen=cabinet]');assert.match(await p.textContent('.top p'),/3 מדליות מתוך 19 · 3 פרסים מתוך 10/);
+  await p.click('.mtile[data-mode=cabinet]');await p.waitForSelector('#app[data-screen=cabinet]');assert.match(await p.textContent('.top p'),/3 מדליות מתוך 19 · 3 פרסים מתוך 10/);
   assert.equal((await p.$$('.cab-item')).length,7);assert.equal((await p.$$('.cab-item.lock')).length,4);assert.match(await p.textContent('.cab-item.on'),/קלאסי/);
   await p.click('.cab-item[data-id=fire]');assert.match(await p.textContent('.toast'),/חמישה שערים ברצף/);assert.equal((await p.$$('.cab-item.on')).length,1,'a locked ball cannot be chosen');
   await p.click('.cab-item[data-id=neon]');assert.match(await p.textContent('.cab-item.on'),/ניאון/);assert.equal(JSON.parse(await p.evaluate(()=>localStorage.getItem('ph.look'))).ball,'neon');
   await p.click('[data-tab=fields]');assert.equal((await p.$$('.cab-item')).length,6);assert.equal((await p.$$('.cab-item.lock')).length,3);await p.click('.cab-item[data-id=dusk]');assert.equal(JSON.parse(await p.evaluate(()=>localStorage.getItem('ph.look'))).field,'dusk');
   await p.click('[data-tab=medals]');assert.equal((await p.$$('.medal')).length,19);assert.equal((await p.$$('.medal.done')).length,3);
   // earn the rain stadium (survival record 5) and see both prizes in a real scene
-  await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ph.stats'));s.survBest=5;localStorage.setItem('ph.stats',JSON.stringify(s))});await p.reload();await p.waitForSelector('#playerName');await p.click('.chip[data-mode=cabinet]');await p.click('[data-tab=fields]');
+  await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ph.stats'));s.survBest=5;localStorage.setItem('ph.stats',JSON.stringify(s))});await p.reload();await p.waitForSelector('#playerName');await p.click('.mtile[data-mode=cabinet]');await p.click('[data-tab=fields]');
   assert.equal((await p.$$('.cab-item.lock')).length,2);await p.click('.cab-item[data-id=rain]');assert.match(await p.textContent('.cab-item.on'),/גשם/);await p.click('[data-back]');await p.waitForSelector('#playerName');
   await p.fill('#playerName','דני');await p.click('button[data-mode=cpu]');await pickClub(p,'fr',null,'e:psg');await p.click('#choose');await pickClub(p,'il','il1','il:mta');await p.click('#go');
   await p.waitForFunction(()=>window.__ph&&window.__ph.arena.stage&&document.querySelector('.ar-load').hidden,null,{timeout:120000});
@@ -186,7 +196,7 @@ await step('the trophy cabinet: locked and open prizes, a choice that is kept, a
 
 await step('after a game the new medals are told: survival ends at once, the panel lists the medal and what it opened, and it is told only once',async()=>{const ctx=await phone();
   await ctx.addInitScript(()=>{if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify({v:1,wins:1}))});const p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await p.fill('#playerName','רוני');
-  await p.click('.chip[data-mode=surv]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=surv]');await p.click('#go');
+  await p.click('.mtile[data-mode=surv]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=surv]');await p.click('#go');
   for(let i=0;i<40;i++){const st=await p.evaluate(()=>({end:!!document.querySelector('#panel')&&!document.querySelector('#panel').hidden,k:!!(window.__ph&&window.__ph.arena&&window.__ph.arena._kick)}));if(st.end)break;await p.evaluate(k=>{const a=window.__ph&&window.__ph.arena;if(!a)return;if(k)a._kick(5.5,3,.73);else if(a._dive)a._dive('L')},st.k);await p.waitForTimeout(250)}
   await p.waitForSelector('#panel .unlock',{timeout:30000});assert.match(await p.textContent('#panel .unlock'),/ניצחון ראשון · נפתח: כדור ניאון/);
   assert.deepEqual(JSON.parse(await p.evaluate(()=>localStorage.getItem('ph.seen'))),['wins1']);
@@ -220,18 +230,30 @@ await step('settings: ⚙️ opens the screen, each switch and level is kept, th
 
 await step('practice: a spot is marked on the goal, every kick tells how many centimetres it missed by, ten kicks end with the points, and the career goals stay untouched',async()=>{const ctx=await phone();
   await ctx.addInitScript(()=>{if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify({v:1,played:3,wins:1,goals:7,shots:9}))});const p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await p.fill('#playerName','נועה');
-  await p.click('.chip[data-mode=prac]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=prac]');assert.match(await p.textContent('.card .big'),/עוד לא התאמנת/);await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
+  await p.click('.mtile[data-mode=prac]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=prac]');assert.match(await p.textContent('.card .big'),/עוד לא התאמנת/);await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
   assert.match(await p.textContent('.hud-row[data-side=b] small'),/תרגול/);
   const seen=[];
   for(let i=0;i<10;i++){await p.waitForFunction(i=>document.querySelector('.ar-mark:not([hidden])')&&document.querySelector('.ar-land[hidden]')&&document.querySelectorAll('.hud-row[data-side=a] .marks i.in,.hud-row[data-side=a] .marks i.mid,.hud-row[data-side=a] .marks i.no').length===i,i,{timeout:30000});assert.match(await p.textContent('.ar-hint'),/מטרה: .*(פינה|צד)/);
     for(let k=0;k<40&&!(await p.$('.ar-land:not([hidden])'));k++){await p.evaluate(()=>window.__ph&&window.__ph.arena&&window.__ph.arena._kick&&window.__ph.arena._kick(0,1.2,.73));await p.waitForTimeout(250)}
     await p.waitForSelector('.ar-land:not([hidden])',{state:'attached',timeout:15000});await p.waitForFunction(()=>/ס״מ/.test(document.querySelector('.ar-flash')?.textContent||''),null,{timeout:15000});seen.push(await p.textContent('.ar-flash'));
     await p.waitForFunction(i=>document.querySelectorAll('.hud-row[data-side=a] .marks i.in,.hud-row[data-side=a] .marks i.mid,.hud-row[data-side=a] .marks i.no').length>=i+1,i,{timeout:15000});}
-  await p.waitForSelector('#panel .end',{timeout:30000});assert.match(await p.textContent('#panel .result-score'),/\d+\s*\/\s*30/);assert.match(await p.textContent('#panel .end'),/דיוק \d+%/);
+  await p.waitForSelector('#panel .practice-result',{timeout:30000});assert.match(await p.textContent('#panel .res-points'),/\d+\s*נקודות מתוך 30/);assert.match(await p.textContent('#panel .res-stats'),/דיוק \d+%/);
+  assert.match(await p.textContent('#panel .res-stats'),/(אין בולים|\d+ בולים|בול)/);assert.match(await p.textContent('#panel .res-stats'),/ממוצע \d+ ס״מ/);assert.ok(await p.isVisible('#panel .res-banner')||await p.isVisible('#panel .res-best'),'a record badge only when it is a record, else the best so far');
+  assert.equal(await p.$$eval('#panel input',b=>b.length),0,'no name field on the result');
+  // the picture: 4:5, branded, made from the real numbers
+  const png=await p.evaluate(async()=>{const b=await window.__shareCard;const im=await createImageBitmap(b);return {w:im.width,h:im.height,type:b.type,size:b.size}});assert.deepEqual([png.w,png.h,png.type],[1080,1350,'image/png']);assert.ok(png.size>60000,'a real picture, not a blank');
+  // sharing, three phones: files supported; the sheet cancelled; no share sheet at all (clipboard)
+  await p.evaluate(()=>{window.__shared=null;Object.defineProperty(navigator,'canShare',{value:()=>true,configurable:true});Object.defineProperty(navigator,'share',{value:async d=>{window.__shared={files:(d.files||[]).map(f=>[f.name,f.type,f.size]),text:d.text}},configurable:true})});
+  await p.click('#share');await p.waitForFunction(()=>window.__shared,null,{timeout:8000});const sh=await p.evaluate(()=>window.__shared);assert.equal(sh.files.length,1);assert.equal(sh.files[0][1],'image/png');assert.ok(sh.files[0][2]>60000);assert.match(sh.text,/\/30/);
+  assert.ok(await p.isVisible('#panel .practice-result'),'sharing does not close or reset the result');
+  await p.evaluate(()=>{Object.defineProperty(navigator,'share',{value:async()=>{throw Object.assign(new Error('c'),{name:'AbortError'})},configurable:true})});await p.click('#share');await p.waitForTimeout(400);
+  assert.equal(await p.textContent('#panel .res-status'),'');assert.ok(await p.isVisible('#panel .practice-result'),'cancelling is harmless');assert.equal(await p.getAttribute('#share','aria-busy'),null,'and the button works again');
+  await p.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined,configurable:true});Object.defineProperty(navigator,'canShare',{value:undefined,configurable:true});window.__clip=null;Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__clip=t}},configurable:true})});
+  await p.click('#share');await p.waitForFunction(()=>window.__clip,null,{timeout:8000});assert.match(await p.evaluate(()=>window.__clip),/\/30/);assert.match(await p.textContent('#panel .res-status'),/הועתק/);
   assert.equal(seen.length,10);assert.ok(seen.every(t=>/ס״מ/.test(t)));
   const st=JSON.parse(await p.evaluate(()=>localStorage.getItem('ph.stats')));assert.deepEqual([st.pracRuns,st.pracKicks],[1,10]);assert.deepEqual([st.goals,st.shots],[7,9],'practice kicks are not career goals');
   await p.click('#panel [data-act=again]');await p.waitForSelector('#app[data-screen=prac]');assert.match(await p.textContent('.card .big'),/השיא שלך/);await p.click('[data-back]');await p.waitForSelector('#playerName');
-  await p.click('.chip[data-mode=stats]');assert.match(await p.textContent('.statlist'),/תרגול: דיוק \/ שיא/);await ctx.close()});
+  await p.click('.mtile[data-mode=stats]');assert.match(await p.textContent('.statlist'),/תרגול: דיוק \/ שיא/);await ctx.close()});
 
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);

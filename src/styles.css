@@ -222,44 +222,16 @@ input[type=text]:focus{outline:2px solid var(--go);outline-offset:1px;border-col
 @keyframes tnPop{from{opacity:0;transform:scale(.25)}to{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.tn.pop .tn-c{animation:none}}
 
-/* Penalty Hero premium menu, tournament and practice results */
-.intro-body{gap:8px;padding-inline:12px}.intro-logo{width:min(68vw,290px,34vh)}.intro-shade{background:linear-gradient(180deg,#080b1022 0%,transparent 35%,#090a0c99 62%,#090a0cf5 100%)}
-.intro-card.card{background:transparent;border:0;box-shadow:none;padding:0;max-width:480px}.intro-card label{font-size:11px;color:#e7cfa0;text-align:center}.intro-card #playerName{display:block;width:48%;min-height:34px;height:34px;margin:3px auto 8px;padding:4px 10px;text-align:center;font-size:14px;border-radius:7px}
-.intro-card .btn,.practice-result .btn[data-act="again"]{background:linear-gradient(165deg,#b52235,#690b19 52%,#31070e);color:#fff1d1;border:1px solid #e4bb72;border-radius:10px;box-shadow:inset 0 1px 0 #fff5,0 3px 0 #421018,0 5px 15px #0008;font-weight:900}.intro-card .btn.alt{background:linear-gradient(165deg,#f5e6c6,#b89a62);color:#21170d}
-.intro-body .more{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;max-width:480px;gap:6px;margin:3px 0}.intro-body .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:66px;padding:6px 2px;border-radius:9px;border:1px solid #8e7957;background:linear-gradient(155deg,#30343b,#11151b 58%,#270b13);box-shadow:inset 0 -2px 0 #a92738;color:#f6e9d1;font-size:clamp(10px,2.9vw,14px);line-height:1.15;text-align:center}.intro-body .chip svg{width:25px;height:25px;color:#e9c581}.intro-body .chip.hot{border-color:#edca81;background:linear-gradient(155deg,#49381d,#191719)}.intro-body .chip:active,.intro-card .btn:active{transform:scale(.97)}
-.tour-logo{display:block;width:94px;height:auto;margin:auto}.top:has(.tour-logo){background:linear-gradient(160deg,#170b12,#080e15);border-bottom:1px solid #92734b}.body:has(.tree){background:radial-gradient(ellipse at 50% 30%,#27202a,#0b1018 65%)}.tree .ln{stroke:#aa8b59}.tree .ln.mine{stroke:#ffe0a0;filter:drop-shadow(0 0 3px #f6c66a)}.body:has(.tree) #go{width:76%;min-height:44px;margin:4px auto;background:linear-gradient(150deg,#ffe8a3,#bd8737);color:#201308;border:1px solid #fff0bc;border-radius:8px;box-shadow:0 3px 0 #684018}.body:has(.tree) .tree-next{color:#f5e2b9}
-.practice-result.end{background:linear-gradient(155deg,#141922,#100d15 65%,#370e18);border:1px solid #c6a36b;border-radius:14px;box-shadow:0 12px 45px #000a,inset 0 -3px 0 #a52539;padding:14px}.practice-result .result-logo{width:90px;height:auto}.practice-result .result-label{color:#e6c88c;font-weight:800;font-size:16px}.practice-result h2.result-score{font-size:clamp(48px,13vw,76px);color:#f3cf81;line-height:1.1;font-variant-numeric:tabular-nums}.practice-result .result-score small{font-size:.58em;color:#eee6d8}.practice-result .note{color:#e9dfcf}.practice-result [data-act="share"]{background:linear-gradient(150deg,#ffe7a2,#ba8739);color:#201308;border:1px solid #ffe5aa}.practice-result [data-act="share"]::before{content:"↗";margin-inline-end:8px}.practice-result .btn{min-height:44px;border-radius:8px}
-@media(max-height:650px){.intro-logo{width:min(45vw,23vh)}.intro-body .chip{min-height:48px}.intro-body .chip svg{width:19px;height:19px}}
-
-
-
-/* Reference layout: full-width cinematic video, stacked premium actions, three-column tiles. */
-#app[data-screen=intro] .intro-video{object-fit:cover;width:100%;height:100%}
-#app[data-screen=intro] .intro-body{justify-content:flex-start;overflow-y:auto;gap:8px;padding-inline:14px}
-#app[data-screen=intro] .intro-logo{flex:none;width:min(58vw,260px,29dvh);margin-bottom:clamp(65px,12dvh,140px)}
-#app[data-screen=intro] .intro-card.card{flex:none;margin-top:auto;padding:12px;background:linear-gradient(145deg,#171b20f5,#090c11f5);border:1px solid #776b5b;border-radius:14px}
-.intro-card label{text-align:right;font-size:12px}
-.intro-card #playerName{width:100%;height:36px;margin:4px 0 10px;text-align:right}
-.intro-card .btn{min-height:52px;background:linear-gradient(110deg,#370710,#a0172d 48%,#490912);border:1px solid #eac98a;color:#fff0cc;box-shadow:inset 0 1px 2px #fff5,0 3px 8px #0008;font-size:19px}
-.intro-card .btn.alt{background:linear-gradient(120deg,#c6b18c,#fff1d6 50%,#c7b18b);color:#211a13}
-.intro-card .btn::after{display:block;font-size:10px;font-weight:500;letter-spacing:1px;line-height:1.2}
-.intro-card .btn[data-mode=cpu]::after{content:"VS COMPUTER"}.intro-card .btn[data-mode=net]::after{content:"ONLINE MATCH"}
-#app[data-screen=intro] .more{flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.intro-body .chip{min-height:76px;background:radial-gradient(ellipse at 70% 0,#5b514044,transparent 65%),linear-gradient(145deg,#252c33,#0c1015 65%,#29131b);border:1px solid #a89a83;box-shadow:inset 0 1px 1px #fff3;gap:3px;font-size:12px}
-.intro-body .chip svg{width:29px;height:29px;filter:drop-shadow(0 2px 2px #000);color:#edcb85}
-.intro-body .chip::after{font-size:8px;letter-spacing:.3px;color:#d6cdbf;line-height:1.1}
-.intro-body .chip[data-mode=cup]::after{content:"FRIENDS LEAGUE"}.intro-body .chip[data-mode=tour]::after{content:"KNOCKOUT"}.intro-body .chip[data-mode=prac]::after{content:"PRACTICE"}.intro-body .chip[data-mode=daily]::after{content:"DAILY CHALLENGE"}.intro-body .chip[data-mode=cabinet]::after{content:"TROPHY ROOM"}.intro-body .chip[data-mode=stats]::after{content:"MY STATS"}.intro-body .chip[data-mode=surv]::after{content:"SURVIVAL"}.intro-body .chip[data-mode=king]::after{content:"PENALTY KING"}
-.intro-body .chip[data-mode=king]{grid-column:span 2;background:linear-gradient(115deg,#310a12,#8c172a,#220910);border-color:#eac98a}.intro-foot{flex:none}
-
-/* Smaller opening crest, without moving the controls or changing the video. */
-#app[data-screen=intro] .intro-logo{width:min(29vw,130px,14.5dvh);margin-top:-6px;margin-bottom:calc(clamp(65px,12dvh,140px) + min(24.4vw,109px,12.2dvh) + 6px)}
-
-/* the opening film: the crest turning on a cream wall; the video's own background colour fills the screen and its edges are feathered into it */
+/* the opening film: the crest turning on a warm cream wall (#F4EBDD, the film's own background); the picture's edges melt into the screen colour */
 .splash{display:none}
-html.splash-on .splash{position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#dbd2c4;opacity:1;transition:opacity .45s ease;animation:splashAway .45s 8s forwards}
+html.splash-on .splash{position:fixed;inset:0;z-index:500;display:grid;grid-template-rows:auto auto;align-content:center;justify-items:center;gap:20px;padding:var(--sat) 0 var(--sab);background:#F4EBDD;opacity:1;transition:opacity .45s ease;animation:splashAway .45s 17s forwards}
 .splash.out{opacity:0;pointer-events:none}
-.splash .film{position:relative;width:min(100vw,700px,calc(100dvh*.905));aspect-ratio:512/566}
-.splash video{display:block;width:100%;height:100%;object-fit:contain;background:#dbd2c4;pointer-events:none}
-.splash .film::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 26px 18px #dbd2c4}   /* the picture's edge melts into the screen colour */
+.splash .film{position:relative;width:min(100vw,640px,calc(100dvh*.8));aspect-ratio:512/566}
+.splash video{display:block;width:100%;height:100%;object-fit:contain;background:#F4EBDD;pointer-events:none}
+.splash .film::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 26px 18px #F4EBDD}
+.sp-load{width:min(62vw,300px);display:grid;justify-items:center;gap:10px;margin-top:-4px}
+.sp-track{width:100%;height:9px;border-radius:5px;border:1px solid rgba(190,150,60,.75);background:rgba(120,18,36,.12);overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.7)}
+.sp-fill{display:block;width:100%;height:100%;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,#6d0f1f,#a8192f 60%,#8a1326);border-radius:4px}
+.sp-msg{margin:0;min-height:1.3em;font-size:13px;font-weight:600;color:#6d0f1f}
 @keyframes splashAway{to{opacity:0;visibility:hidden}}   /* if the script never runs, the film still gets out of the way */
 @media (prefers-reduced-motion:reduce){html.splash-on .splash{display:none}}

@@ -1,7 +1,9 @@
-/* The opening film: the crest turns on its own axis for five seconds, then the game underneath is revealed.
+/* The opening film: the crest turns on its own axis, holds still, and the game underneath is revealed after five seconds in all.
    The markup lives in index.html so the first thing painted is the film's own first frame, not a dark page.
-   The film never blocks: a tap skips it, a timer ends it if the video stalls, and once played it is not repeated in the same session. */
-export const SPLASH_MS=5000,SPLASH_FADE=450,SPLASH_HOLD=2400,SPLASH_KEY='ph.splashed';
+   A burgundy line fills from 0 to 100% over those five seconds. It reaches 100% only when the game really is ready: if the catalogue
+   is still loading it waits at 90% and says so; if loading failed the film steps aside at once and the game's own error screen,
+   with its retry button, is what the player sees. A tap skips; reduced motion skips; it plays once per session. */
+export const SPLASH_MS=5000,SPLASH_FADE=450,SPLASH_CAP=15000,SPLASH_KEY='ph.splashed',SPLASH_BG='#F4EBDD';
 
 /** Whether the film plays at all. The same rule is inlined in index.html (before the first paint); keep the two in step. */
 export function wantsSplash({search='',seen=false,reduced=false}={}){
@@ -9,23 +11,34 @@ export function wantsSplash({search='',seen=false,reduced=false}={}){
   if(/[?&]debug\b/.test(search)&&!/[?&]splash\b/.test(search))return false;   // the automated tests go straight to the game
   return !seen&&!reduced}
 
-/** Runs the film in `el` (a .splash element holding one <video>). Returns {finish, done} — `done` resolves once the film is gone. */
-export function runSplash(el,{doc=document,win=window,storage=win.sessionStorage,ms=SPLASH_MS,fade=SPLASH_FADE,hold=SPLASH_HOLD}={}){
+/** Runs the film in `el`. `ready` resolves 'ok' when the game is built, or 'error' when it could not load.
+ *  Returns {finish, done}; `done` resolves once the film is gone. */
+export function runSplash(el,{doc=document,win=window,storage=win.sessionStorage,ms=SPLASH_MS,fade=SPLASH_FADE,cap=SPLASH_CAP,ready=Promise.resolve('ok')}={}){
   const root=doc.documentElement;
   if(!el||!root.classList.contains('splash-on'))return {finish(){},done:Promise.resolve()};
-  const v=el.querySelector('video');let over=false,timers=[],resolve;const done=new Promise(r=>resolve=r);
+  const v=el.querySelector('video'),fill=el.querySelector('.sp-fill'),msg=el.querySelector('.sp-msg'),track=el.querySelector('.sp-track');
+  let over=false,timeUp=false,app=null;const timers=[];let resolve;const done=new Promise(r=>resolve=r);
   const later=(fn,t)=>{const id=win.setTimeout(fn,t);timers.push(id);return id};
+  const say=t=>{if(msg)msg.textContent=t};
+  /* the line: one linear run from 0 to 1 over the five seconds; it can be held and finished */
+  let run=null;if(fill&&fill.animate){try{run=fill.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:ms,easing:'linear',fill:'forwards'})}catch(e){}}
+  const setBar=n=>{if(track)track.setAttribute('aria-valuenow',String(n))};setBar(0);
   const finish=()=>{if(over)return;over=true;timers.forEach(win.clearTimeout);
     try{storage&&storage.setItem(SPLASH_KEY,'1')}catch(e){}
     el.classList.add('out');
     const theme=doc.querySelector('meta[name=theme-color]');if(theme&&theme.dataset.was)theme.content=theme.dataset.was;
     later(()=>{try{v&&v.pause()}catch(e){}el.remove();root.classList.remove('splash-on');resolve()},fade+60)};
+  const settle=()=>{if(over)return;
+    if(app==='error')return finish();                                   // the game's own error screen (with its retry) is underneath
+    if(timeUp&&app==='ok'){if(run)try{run.finish()}catch(e){}setBar(100);say('');later(finish,160)}};   // 100% only when it is true
+  Promise.resolve(ready).then(s=>{app=s==='error'?'error':'ok';if(app==='ok'&&run&&run.playState==='paused'){try{run.play()}catch(e){}}settle()},()=>{app='error';settle()});
+  later(()=>{if(!app){if(run)try{run.pause()}catch(e){}say('טוען את נתוני המשחק…')}},ms*.9);   // still loading at 90%: wait there, and say so
+  later(()=>{timeUp=true;settle()},ms);
+  later(finish,cap);                                                      // a hanging connection: let the real loading screen show
   el.addEventListener('click',finish);               // 'click', not 'pointerdown': a tap that skips the film must not also land on the button underneath
-  if(!v){later(finish,hold);return {finish,done}}
+  if(!v)return {finish,done};
   v.loop=false;v.muted=true;
-  v.addEventListener('ended',finish);
-  const stuck=()=>{if(!over)timers.push(win.setTimeout(finish,hold))};      // the poster (the crest, still) stays for a moment, then the game
+  const poster=v.dataset.final;const stuck=()=>{if(poster)v.poster=poster};                       // autoplay refused: the crest, still and front-facing, stays
   v.addEventListener('error',stuck);
-  later(finish,ms+900);                                                    // the film is five seconds; this only catches a stalled one
   try{const p=v.play();if(p&&p.catch)p.catch(stuck)}catch(e){stuck()}
   return {finish,done}}

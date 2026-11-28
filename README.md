@@ -41,7 +41,9 @@ npm run catalog -- <נתיב ל־checkout של המקור>   # בנייה מחד
 - `assets/penalties29/video/kahal-duo-loop.mp4`, `kahal-poster.jpg` — קהל הווידאו והפוסטר
 - `assets/stand-crowd.webp` — יציע (הכתובת הקשיחה ל־goal-m.com ב־`world.js` הוחלפה בהפניה מקומית)
 - `assets/penalty-intro.mp4`, `cinematic-stadium.webp`, `penalty-crest.webp` — מסך הפתיחה
-- `assets/penalty-splash.mp4` (+ `penalty-splash.webp`, הפריים הראשון שלו) — סרטון הכניסה: הסמל מסתובב סביב עצמו חמש שניות על קיר קרם, ואז נחשף המשחק. סרטון חייב להיות עד כמה מאות KB; ראו `src/ui/splash.js`
+- `assets/penalty-splash.mp4` (+ `penalty-splash.webp`, הפריים הראשון שלו, ו־`penalty-splash-end.webp`, הפריים האחרון) — סרטון הכניסה: הסמל מסתובב סביב עצמו חמש שניות על קיר קרם `#F4EBDD`, עם קו בורדו מתמלא מתחתיו, ואז נחשף המשחק. הקו מגיע ל־100% רק כשהמשחק באמת מוכן; אם הנתונים איטיים הוא מחכה ב־90% ואומר זאת, ואם הטעינה נכשלה הסרטון נפתח אל מסך השגיאה עם כפתור הניסיון החוזר. סרטון חייב להיות עד כמה מאות KB; ראו `src/ui/splash.js`
+- `assets/tiles/*.webp` — תשע אריחי המצבים של מסך הבית (ללא טקסט, פינות שקופות); התוויות בעברית ובאנגלית הן טקסט חי מעליהם (`src/ui/home-tiles.js`)
+- `assets/trophy-cup.webp` — הגביע במרכז עץ הנוקאאוט
 - `assets/penalty-180.png`, `penalty-192.png`, `penalty-512.png` — אייקונים
 - `assets/audio/crowd-{bed,goal,chance,song}.{opus,m4a}`, `credits.json`
 - `assets/facepacks/*.json` — 237 חבילות תמונות שחקנים

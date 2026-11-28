@@ -15,15 +15,22 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/penalty-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/penalty-192.png">
 <link rel="stylesheet" href="src/styles.css">
+<link rel="stylesheet" href="src/premium.css">
 <link rel="modulepreload" href="src/main.js">
 <script>
 /* Before the first paint: does the opening film play? (the same rule as wantsSplash in src/ui/splash.js) */
 (function(){try{var q=location.search,skip=/[?&]nosplash\b/.test(q)||(/[?&]debug\b/.test(q)&&!/[?&]splash\b/.test(q))||sessionStorage.getItem('ph.splashed')||matchMedia('(prefers-reduced-motion: reduce)').matches;
-if(!skip){document.documentElement.classList.add('splash-on');var m=document.querySelector('meta[name=theme-color]');m.dataset.was=m.content;m.content='#dbd2c4'}}catch(e){}})();
+if(!skip){document.documentElement.classList.add('splash-on');var m=document.querySelector('meta[name=theme-color]');m.dataset.was=m.content;m.content='#F4EBDD'}}catch(e){}})();
 </script>
 </head>
 <body>
-<div id="splash" class="splash" aria-hidden="true"><div class="film"><video muted playsinline webkit-playsinline autoplay preload="auto" poster="assets/penalty-splash.webp" src="assets/penalty-splash.mp4"></video></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="phGold" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="24"><stop offset="0" stop-color="#fff3bd"/><stop offset=".48" stop-color="#e6b94d"/><stop offset="1" stop-color="#a8751f"/></linearGradient>
+<linearGradient id="phGoldV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".5" stop-color="#e2b246"/><stop offset="1" stop-color="#9a6a1c"/></linearGradient>
+<linearGradient id="phGoldDark" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="24"><stop offset="0" stop-color="#7a5513"/><stop offset="1" stop-color="#3f2a06"/></linearGradient>
+<linearGradient id="phGhost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3d47"/><stop offset=".55" stop-color="#1b1d24"/><stop offset="1" stop-color="#0c0d11"/></linearGradient>
+</defs></svg>
+<div id="splash" class="splash" role="status" aria-label="Penalty Hero"><div class="film"><video muted playsinline webkit-playsinline autoplay preload="auto" aria-hidden="true" poster="assets/penalty-splash.webp" data-final="assets/penalty-splash-end.webp" src="assets/penalty-splash.mp4"></video></div><div class="sp-load"><div class="sp-track" role="progressbar" aria-label="טעינה" aria-valuemin="0" aria-valuemax="100"><i class="sp-fill"></i></div><p class="sp-msg"></p></div></div>
 <div id="app" aria-live="off"></div>
 <noscript><p style="color:#fff;padding:24px;font-family:sans-serif">Penalty Hero צריך JavaScript כדי לרוץ.</p></noscript>
 <script type="module" src="src/main.js"></script>

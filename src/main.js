@@ -5,6 +5,7 @@ import {createHaptics} from './core/settings.js';
 import {runSplash} from './ui/splash.js';
 const haptics=createHaptics();
 const audio=createAudio({base:new URL('../assets/audio/',import.meta.url),haptics});
+audio.musicWarm?.();   // the menu track starts loading now, not at the first tap
 const app=startApp(document.getElementById('app'),{audio,haptics});
 runSplash(document.getElementById('splash'),{ready:app.ready});
 document.getElementById('splash')?.addEventListener('pointerup',()=>audio.unlock(),{passive:true});   // a tap that skips the film is also the tap that lets the menu music start   // the game is already built underneath; the film ends and fades onto it

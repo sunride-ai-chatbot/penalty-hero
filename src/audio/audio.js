@@ -39,11 +39,15 @@ export function createAudio({base,storage=globalThis.localStorage,haptics=null}=
   const hidden=()=>typeof document!=='undefined'&&!!document.hidden;
   const musicShould=()=>wantMusic&&opts.music&&!muted&&!!ctx&&!hidden();
   const setG=(g,v)=>{const t=ctx.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(v,t)};
+  /* The first element is made, and starts loading, before anyone has tapped: the file is then already in when the first tap lets it play. */
+  let warm=null;
+  const newTrack=()=>{const el=new Audio();el.preload='auto';el.playsInline=true;try{el.setAttribute('playsinline','')}catch(e){}el.src=new URL(MUSIC,base).href;return el};
+  function musicWarm(){if(warm||typeof Audio!=='function')return;try{warm=newTrack();warm.load()}catch(e){warm=null}}
   function musicInit(){if(mus)return mus;if(!ctx||typeof Audio!=='function'||!ctx.createMediaElementSource)return null;
     try{const bus=ctx.createGain();bus.gain.value=0;bus.connect(ctx.destination);
-      const mk=()=>{const el=new Audio();el.preload='auto';el.playsInline=true;try{el.setAttribute('playsinline','')}catch(e){}el.src=new URL(MUSIC,base).href;
+      const mk=first=>{const el=first&&warm?warm:newTrack();
         const g=ctx.createGain();g.gain.value=0;ctx.createMediaElementSource(el).connect(g);g.connect(bus);el.addEventListener('error',()=>{if(mus)mus.broken=true});return {el,g}};
-      mus={bus,t:[mk(),mk()],cur:0,on:false,timer:0,xfTimer:0,stopTimer:0,xfading:false,broken:false,target:-1}}catch(e){mus=null}
+      mus={bus,t:[mk(true),mk(false)],cur:0,on:false,timer:0,xfTimer:0,stopTimer:0,xfading:false,broken:false,target:-1}}catch(e){mus=null}
     return mus}
   /** the track is nearly over: the other element starts from the top while this one fades, so the loop has no seam */
   function musicTick(){const m=mus;if(!m||!m.on||m.xfading||!ctx)return;const t=m.t[m.cur],d=t.el.duration;
@@ -57,7 +61,7 @@ export function createAudio({base,storage=globalThis.localStorage,haptics=null}=
     if(m.xfading&&ctx){const old=m.t[m.cur];try{old.el.currentTime=0}catch(e){}setG(old.g,0);m.cur=1-m.cur;setG(m.t[m.cur].g,1);m.xfading=false}
     for(const t of m.t){try{t.el.pause()}catch(e){}}m.on=false;m.target=-1;if(ctx)setG(m.bus,0)}
   function musicStart(){const m=musicInit();if(!m||m.broken||!ctx)return;const now=ctx.currentTime;clearTimeout(m.stopTimer);
-    if(m.target!==opts.musicVol){m.bus.gain.cancelScheduledValues(now);m.bus.gain.setTargetAtTime(opts.musicVol,now,.7);m.target=opts.musicVol}   // about two seconds in
+    if(m.target!==opts.musicVol){m.bus.gain.cancelScheduledValues(now);m.bus.gain.setTargetAtTime(opts.musicVol,now,.22);m.target=opts.musicVol}   // about three quarters of a second in; the track itself starts at full level
     if(m.on)return;m.on=true;if(!m.xfading)setG(m.t[m.cur].g,1);
     const p=m.t[m.cur].el.play();if(p&&p.catch)p.catch(()=>{m.on=false;m.target=-1});   // refused (no tap yet): the next tap tries again
     clearInterval(m.timer);m.timer=setInterval(musicTick,250)}
@@ -79,7 +83,7 @@ export function createAudio({base,storage=globalThis.localStorage,haptics=null}=
     /** a taste of one voice, for the settings screen (the commentator is not held back by the usual one-call-at-a-time rule) */
     preview(kind){if(kind==='voice')play('call3',{gain:.9,delay:.1});else if(kind==='sfx'){play('sfx-whistle',{gain:.4});play('sfx-kick',{gain:.9,delay:.5});play('sfx-net',{gain:1,delay:.7})}else if(kind==='crowd')play('chance',{gain:.5,fade:.1})},
     /** the menus have music; a duel does not (the crowd and the commentator are the sound there). The screens call these as they change. */
-    musicOn(){wantMusic=true;musicRefresh()},musicOff(){wantMusic=false;musicRefresh()},
+    musicWarm,musicOn(){wantMusic=true;musicRefresh()},musicOff(){wantMusic=false;musicRefresh()},
     musicState(){return {want:wantMusic,playing:!!(mus&&mus.on),enabled:opts.music,level:opts.musicVol,target:mus?mus.target:-1,muted,at:mus?mus.t[mus.cur].el.currentTime:0,broken:!!(mus&&mus.broken)}},
     wantBed:false,
     bedOn(){api.wantBed=true;if(!bed){goals=0;lastSaid='';speakUntil=0;finaleAt=-99}if(bed||!ctx||!buffers.bed||!opts.crowd)return;bed=play('bed',{gain:BED,loop:true,fade:1.6})},

@@ -10,7 +10,7 @@ const aborted=()=>Object.assign(new Error('aborted'),{name:'AbortError'});
 const callBag=makeCallBag();
 
 /** One kick of mine against the computer's keeper. Returns the resolved kick. `seed` and `diveRng` make it repeatable (the daily). */
-export async function soloKick({arena,audio,hud,T,G,taker,keeper,n,seed,diveRng,pressure=0,signal,timeKick=10000,fake,dive=null,judge=null,wx=null,hint='החזק, כוון ושחרר באזור הלבן. קשת באצבע מעקלת',onReady=null}){
+export async function soloKick({arena,audio,hud,T,G,taker,keeper,n,seed,diveRng,pressure=0,signal,timeKick=10000,fake,dive=null,judge=null,wx=null,hint='החזק, כוון ושחרר באזור הלבן. קשת מעקלת · אצבע שנייה מטעה',onReady=null}){
   const kits=kitsFor(T,G);hud.turn({turn:{k:n,side:'a',keeperSide:'b',index:n,sudden:false},taker,keeper,iKick:true,duel:fake,takerSide:T,keeperSide:G});
   const ok=await arena.scene({...kits,name:shirtName(taker),number:taker.no,gkNumber:keeper.no,pid:taker.id,left:leftFooted(taker.id),mood:moodOf(T.club.id)});
   if(signal?.aborted)throw aborted();if(!ok)throw new Error('התמונה לא נטענה');
@@ -18,7 +18,7 @@ export async function soloKick({arena,audio,hud,T,G,taker,keeper,n,seed,diveRng,
   arena.role({iKick:true,keeperTag:`בשער: ${keeper.he}`});arena.hint(hint);onReady&&onReady();
   const c=await arena.askKick({shotSkill:taker.shot,keeperSkill:keeper.keep,pressure,timeMs:timeKick,signal});
   if(signal?.aborted)throw aborted();
-  const result=resolveKick({aim:c.aim,meter:c.meter,shotSkill:taker.shot,keeperSkill:keeper.keep,dive:dive||aiDive(keeper.keep,diveRng),curl:c.curl||0,rng:makeRng(String(seed)),wx});
+  const result=resolveKick({aim:c.aim,meter:c.meter,shotSkill:taker.shot,keeperSkill:keeper.keep,dive:dive||aiDive(keeper.keep,diveRng),curl:c.curl||0,feint:c.feint,rng:makeRng(String(seed)),wx});
   arena.hint('');arena.roleOff();arena.pressure(0);arena.info({dive:result.keeper.dir,how:`${result.how} x${result.x} y${result.y} p${result.power}`});
   let told=false;const settle=()=>{if(told)return;told=true;const word=judge?judge(result):resultWord(result.how,true,result.catch,callBag);arena.flash(word.text,word.good);arena.cheer(word.good?1:.3);
     if(result.how==='goal')audio?.goal(true);else if(result.how==='save')audio?.save(result.catch);else if(result.how==='post')audio?.post();else audio?.miss(overTheBar(result));};

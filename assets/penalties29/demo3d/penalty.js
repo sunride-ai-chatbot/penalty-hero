@@ -3,6 +3,7 @@ import {filmedTaker} from './filmed-taker.js';
 import {keeperFilm} from './keeper-film.js';
 import {buildWorld,animateNet} from './world.js';
 import {makeRosterPlayer,posePlayer,makeBall,applyStrike} from './actors.js';
+import {createBallTrail} from './ball-trail.js';
 import './preload.js';   // turns on the shared image cache before anything is loaded
 
 // The penalty picture. Presentation only: it is told where the ball goes, what the keeper does and how the kick ends
@@ -20,7 +21,7 @@ export function createPenaltyView(host,opts={}){
   const wrap=document.createElement('div');wrap.className='pg-3d';host.prepend(wrap);
   let renderer,world,ball,observer,partyT=0,raf=0,disposed=false,keeper=null,taker=null,clock=0,last=0,paused=false;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.1,320),ray=new T.Raycaster(),v3=new T.Vector3(),v2=new T.Vector2();
-  let film=null,kf=null,pf=null,celeb=null,lastO={},shot=null,act=null,netT=-1,netZ=0,netAmp=1,netY=1.2,caughtAt=null,fps={n:0,t:0,value:0};
+  let film=null,kf=null,pf=null,trail=null,flying=false,flyPower=.7,celeb=null,lastO={},shot=null,act=null,netT=-1,netZ=0,netAmp=1,netY=1.2,caughtAt=null,fps={n:0,t:0,value:0};
   // effects: slow motion on a goal, a freeze on contact with the frame, camera shake, a push in; and the replay camera
   const fx={scale:1,slow:null,stop:0,shake:0,punch:0,zoom:0,zoomTo:0,hold:0,live:false},camBase={pos:new T.Vector3(),quat:new T.Quaternion(),fov:50},tq=new T.Quaternion(),te=new T.Euler();
   let rep=false,repDone=null,lefty=false,repPhase='run';
@@ -31,7 +32,7 @@ export function createPenaltyView(host,opts={}){
   // itself when the frames come slower than 38 a second for two and a half seconds, and tells the game (opts.onQuality) so the next scene starts there.
   const QUALITY=[{pr:2,shadow:1024},{pr:1.5,shadow:512},{pr:1,shadow:0}];let level=Math.max(0,Math.min(2,opts.quality|0)),sunLight=null;
   const adapt={from:0,t:0,n:0,done:false};
-  function applyQuality(redraw=true){if(!renderer)return;const q=QUALITY[level];renderer.setPixelRatio(Math.min(devicePixelRatio||1,opts.maxPixelRatio||q.pr,q.pr));
+  function applyQuality(redraw=true){if(!renderer)return;const q=QUALITY[level];trail?.enable(level<2);renderer.setPixelRatio(Math.min(devicePixelRatio||1,opts.maxPixelRatio||q.pr,q.pr));
     if(sunLight){sunLight.castShadow=q.shadow>0;if(q.shadow>0&&sunLight.shadow.mapSize.x!==q.shadow){sunLight.shadow.mapSize.set(q.shadow,q.shadow);if(sunLight.shadow.map){sunLight.shadow.map.dispose();sunLight.shadow.map=null}}}
     if(redraw)resize()}
   function watch(now,gap){if(!opts.auto||adapt.done||level>=2||!opts.onQuality)return;if(!adapt.from){adapt.from=now;return}if(now-adapt.from<1500)return;
@@ -52,7 +53,7 @@ export function createPenaltyView(host,opts={}){
     textures.forEach(t=>t.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose())}
   function drop(a){if(!a)return;scene.remove(a.group,a.shadow);disposeObject(a.group);disposeObject(a.shadow)}
   function dispose(){if(disposed)return;disposed=true;cancelAnimationFrame(raf);raf=0;observer?.disconnect();document.removeEventListener('visibilitychange',onVis);act=null;shot=null;
-    clearTimeout(partyT);film?.dispose();kf?.dispose();pf?.dispose();world?.crowdVideo?.dispose();disposeObject(scene);renderer?.dispose();try{renderer?.forceContextLoss()}catch(e){}wrap.remove()}
+    clearTimeout(partyT);film?.dispose();kf?.dispose();pf?.dispose();world?.crowdVideo?.dispose();trail?.dispose();disposeObject(scene);renderer?.dispose();try{renderer?.forceContextLoss()}catch(e){}wrap.remove()}
   function fail(e){if(disposed)return;dispose();try{opts.onError&&opts.onError(e)}catch(x){}}
   function cast(o){
     drop(keeper);drop(taker);
@@ -151,6 +152,7 @@ export function createPenaltyView(host,opts={}){
     const clearance=Math.max(0,B.y-BALL_R);                                                                    // the shadow stays on the grass, further and fainter as the ball rises
     ball.shadow.position.set(B.x+clearance*.82,.03,B.z-clearance*.45);ball.shadow.scale.setScalar(1+.18*clearance);ball.shadow.material.opacity=.7/(1+.6*clearance);
     if(netT>=0)animateNet(world.goals[1],netT,netZ,netAmp,netY);
+    trail?.update(clock,B,flying,flyPower);
     shakeCamera();
     if(R.strike>=0&&!filmed)applyStrike(taker,R.strike);
     renderer.render(scene,camera);
@@ -165,7 +167,7 @@ export function createPenaltyView(host,opts={}){
     const dt0=clamp(gap/1000,0,.05);fxStep(dt0);advance(dt0*timeScale());   // a long gap (the tab was away) advances the kick by 50 ms at most
     draw()}catch(e){console.error(e);return fail(e)}
     if(!disposed&&!document.hidden)raf=requestAnimationFrame(frame)}
-  function resetKick(){shot=null;caughtAt=null;act=null;netT=-1;netAmp=1;animateNet(world.goals[1],-1,0);
+  function resetKick(){shot=null;flying=false;trail?.clear();caughtAt=null;act=null;netT=-1;netAmp=1;animateNet(world.goals[1],-1,0);
     Object.assign(K,{state:'wait',t:0,z:0,dive:0,side:0,row:1,lift:0,landing:0,sway:1,crouch:0,kz:0,handY:1.15});Object.assign(B,{x:SPOT,y:BALL_R,z:0,spin:0});Object.assign(R,{x:RUN.x,z:RUN.z,speed:0,phase:0,strike:-1})}
   function endReplay(silent){if(!rep)return;rep=false;act=null;camera.fov=camBase.fov;frameCamera();fx.shake=fx.punch=0;const cb=repDone;repDone=null;if(!silent){try{draw()}catch(e){}}cb&&cb()}
   function play(dur,step,done){act={t:0,dur:Math.max(.001,dur),step,done}}
@@ -193,10 +195,10 @@ export function createPenaltyView(host,opts={}){
       const scored=r.how==='goal',tx=scored?GX+.55:GX-.06,from={x:SPOT,y:BALL_R,z:0},arc=.05+.17*clamp(r.y/2.44);
       shot={start:clock,contactAt:null,reactAt:null,reaction:null,r,approach,stutter:!!style.stutter,replay:replaying};let slowed=false;
       play(approach,u=>{if(cine&&u>.6)fx.hold=.8;R.x=RUN.x+(SPOT-.28-RUN.x)*u;R.z=RUN.z+(-.105-RUN.z)*u;R.speed=u<.92?3.1:0;R.phase=u*8;R.strike=u>.8?(u-.8)/.2*.62:-1},()=>{
-        R.speed=0;R.strike=.62;shot.contactAt=clock;K.state='read';K.t=0;if(replaying){repPhase='flight';frameCamera();draw()}try{on.contact&&on.contact()}catch(e){}
+        R.speed=0;R.strike=.62;shot.contactAt=clock;flying=true;flyPower=clamp((r.power||70)/100);K.state='read';K.t=0;if(replaying){repPhase='flight';frameCamera();draw()}try{on.contact&&on.contact()}catch(e){}
         play(flight,u=>{R.strike=.62+.38*clamp(u*1.5);B.x=from.x+(tx-from.x)*u;B.z=from.z+(r.x-from.z)*u-curl*.9*4*u*(1-u);B.y=from.y+(r.y-from.y)*u+Math.sin(u*Math.PI)*arc;B.spin=curl*u*18+u*3;
           if(scored&&!slowed&&u>.84){slowed=true;slowmo(.3,.3,.8)}},()=>{
-          shot.reaction=scored?'goal':'miss';const p={x:B.x,y:B.y,z:B.z},fire=()=>{try{on.result&&on.result()}catch(e){}};const hard=clamp((r.power||70)/100);
+          flying=false;shot.reaction=scored?'goal':'miss';const p={x:B.x,y:B.y,z:B.z},fire=()=>{try{on.result&&on.result()}catch(e){}};const hard=clamp((r.power||70)/100);
           const finish=()=>{fx.zoomTo=0;fx.hold=0;const wait=Math.max(0,FOLLOW+.55-(clock-shot.contactAt),K.state==='down'?0:.45);play(wait,()=>{},done)};
           const arrive=()=>{netT=0;netZ=r.x;netY=r.y;netAmp=.7+.7*hard;api.cheer(1)};
           if(scored&&r.post){   // off the frame, then over the line
@@ -238,7 +240,7 @@ export function createPenaltyView(host,opts={}){
     world=buildWorld(scene,renderer);
     // the shadow camera covers the penalty area only, so bodies and feet resolve cleanly
     scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow){sunLight=sunLight||o;o.shadow.mapSize.set(1024,1024);Object.assign(o.shadow.camera,{left:-14,right:14,top:14,bottom:-14});o.target.position.set(45,0,0);o.shadow.camera.updateProjectionMatrix()}});
-    applyQuality(false);ball=makeBall(scene);
+    ball=makeBall(scene);trail=createBallTrail(T,scene,{count:level===0?14:9});applyQuality(false);
     renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(!disposed)fail(new Error('context lost'))});
     const mgr=T.DefaultLoadingManager,prevProgress=mgr.onProgress;let peak=0;if(opts.onProgress)mgr.onProgress=(u,l,t)=>{peak=Math.max(peak,t?l/t:0);try{opts.onProgress(Math.min(.98,peak))}catch(e){}};
     film=filmedTaker(scene);kf=keeperFilm(scene);   // the celebration film is 3 MB and only needed at the end of a duel: it loads a few seconds after the first kick is ready

@@ -23,6 +23,7 @@ import {shareText,renderCard,shareResult} from './share-card.js';
 import {weatherOf,fieldWeather,dailyWeather,weatherLine} from '../core/weather.js';
 import {drawCup,settleRound,opponentOf,roundName,ROUNDS} from '../core/bracket.js';
 import {treeHtml} from './tree-ui.js';
+import {createStandFx} from './stand-fx.js';
 
 const ASSET=p=>new URL('../../assets/'+p,import.meta.url).href;
 const store={get(k,d=''){try{return localStorage.getItem('ph.'+k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem('ph.'+k,v)}catch(e){}}};
@@ -202,7 +203,7 @@ export function startApp(root,{audio,haptics=null}){
         :`<p class="tree-next">${known?`היריבה: <strong>${esc(op.name)}</strong> <bdi>${op.str}</bdi>`:'כל המשחקים של שמינית הגמר יוגרלו עכשיו'}</p>
           <div class="card"><button type="button" class="btn big" id="go">${known?'המשך':'הגרל את המשחקים'}</button><p class="note">מנצחים בדו־קרב מעפילים לשלב הבא. מפסידים: הטורניר נגמר. אחרי כל דו־קרב נחשפות התוצאות של שאר המשחקים והעמודה הבאה בעץ.</p></div>`}
       ${results?`<div class="card rounds">${results}</div>`:''}</main>`,el=>{
-      el.querySelector('[data-back]').onclick=intro;if(over){el.querySelector('#new').onclick=()=>tournament();el.querySelector('#home').onclick=intro;return}
+      el.querySelector('[data-back]').onclick=intro;if(over){if(won&&!T.fireworks){T.fireworks=true;fx.play('fireworks',{screen:'cup',repeat:1})}el.querySelector('#new').onclick=()=>tournament();el.querySelector('#home').onclick=intro;return}
       
       el.querySelector('#go').onclick=async()=>{if(!known){T.peek=true;return tournament(T)}
         const b=el.querySelector('#go');b.disabled=true;b.textContent='טוען…';let sa,sb;
@@ -266,7 +267,7 @@ export function startApp(root,{audio,haptics=null}){
     show('game',`<div class="hud"><div class="hud-side"><button type="button" class="icon" id="quit" aria-label="יציאה מהדו־קרב">${ic('close',{size:20})}</button><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${muteIcon()}</button></div><div class="hud-rows">${row(me)}${row(other)}</div></div>
       <div class="arena" id="arena"></div><div class="who" id="who" aria-live="polite"></div><div class="panel" id="panel" hidden></div>`,el=>{
       const release=keepAwake();const guard=e=>{if(net&&!over){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);
-      arena=createArena(el.querySelector('#arena'),{debug,audio,force2d,look:()=>cab.look(),quality:()=>({level:qualityLevel(S.set.quality,S.qAuto),auto:S.set.quality==='auto'&&(!debug||params.has('adapt'))}),onQuality:l=>{S.qAuto=Math.max(S.qAuto,l);store.set('qAuto',String(S.qAuto))}});if(debug)window.__ph={arena,sides,me,net};audio.bedOn();
+      arena=createArena(el.querySelector('#arena'),{debug,audio,force2d,fx,look:()=>cab.look(),quality:()=>({level:qualityLevel(S.set.quality,S.qAuto),auto:S.set.quality==='auto'&&(!debug||params.has('adapt'))}),onQuality:l=>{S.qAuto=Math.max(S.qAuto,l);store.set('qAuto',String(S.qAuto))}});if(debug)window.__ph={arena,sides,me,net};audio.bedOn();
       preloadFaces([sides.a,sides.b]);
       const hud={turn({turn,taker,keeper,iKick,takerSide,keeperSide}){for(const r of el.querySelectorAll('.hud-row'))r.classList.toggle('on',r.dataset.side===turn.side);
           const kit=kitsFor(takerSide,keeperSide).kit;   /* the face waits in the club's colour with the shirt number until the photograph is in */
@@ -304,10 +305,11 @@ export function startApp(root,{audio,haptics=null}){
         e=>{if(e&&e.name==='AbortError')return;console.error(e);failed(e&&e.message||'תקלה במשחק')});
       return()=>{over=true;ac.abort();release();window.removeEventListener('beforeunload',guard);document.removeEventListener('visibilitychange',vis);audio.stopAll();try{arena.dispose()}catch(e){}if(debug)window.__ph=null;if(R){R.ended=null}}})}
 
+  const fx=createStandFx({asset:ASSET,root,enabled:()=>qualityLevel(S.set.quality,S.qAuto)<2});if(debug)window.__fx=fx;
   const cab=cabinetFeature({S,show,top,store,intro,toast,audio,asset:ASSET});
   const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon});
   const cupDone=won=>{recordCup(S.stats,won);saveStats();const f=cab.lines(cab.fresh());if(f.length)toast(f.join(' · '),4800)};
-  const cup=cupFeature({cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,hostWeather:()=>lookWx().id,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub:picker});
+  const cup=cupFeature({fx,cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,hostWeather:()=>lookWx().id,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub:picker});
   S.cupInvite=cup.parseInvite(params);
   /* ---------- start ---------- */
   show('boot',`<div class="boot"><img src="${ASSET('penalty-crest.webp')}" alt="" width="220" height="185"><p role="status">טוען…</p></div>`);

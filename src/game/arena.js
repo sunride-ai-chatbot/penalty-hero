@@ -5,7 +5,7 @@
 //            commit to that part of the goal. No arrows and no icons on the screen.
 // Pointer Events with capture; pointercancel never kicks; every listener and timer dies with the AbortSignal.
 import {bowOf as bowOfPath,bowDepth} from '../core/gesture.js';
-import {clamp,meterPosition,timingWindow,swayOf,swayAt,frameOf,zoneOf,pointOfDive,ZONE,DIRS,aiKick,makeRng} from '../core/rules.js';
+import {clamp,meterPosition,timingWindow,withFeint,swayOf,swayAt,frameOf,zoneOf,pointOfDive,ZONE,DIRS,aiKick,makeRng} from '../core/rules.js';
 import {weatherLine} from '../core/weather.js';
 const TOUCH_LIFT=56;                 // px: the sight rides above a finger so it is never hidden under it
 const DIR_NAME={UL:'למעלה שמאלה',U:'למעלה',UR:'למעלה ימינה',L:'שמאלה',C:'להישאר באמצע',R:'ימינה',DL:'למטה שמאלה',D:'למטה',DR:'למטה ימינה'};
@@ -13,7 +13,7 @@ class Aborted extends Error{constructor(){super('aborted');this.name='AbortError
 /* a clock that counts only what was shown: a slow frame, or a tab that was away, adds a tenth of a second at most */
 const shownClock=()=>{let last=performance.now(),ms=0;return {tick(){const n=performance.now();ms+=Math.min(100,Math.max(0,n-last));last=n;return ms},get ms(){return ms}}};
 
-export function createArena(host,{debug=false,audio=null,force2d=false,look=null,quality=null,onQuality=null}={}){
+export function createArena(host,{debug=false,audio=null,force2d=false,look=null,quality=null,onQuality=null,fx=null}={}){
   host.classList.add('game-arena');host.tabIndex=0;
   host.innerHTML=`<div class="ar-view"></div><div class="ar-load" role="status">טוען את האצטדיון…</div>
     <div class="ar-role" aria-live="assertive"></div><div class="ar-chip" hidden></div><div class="ar-flash" aria-live="assertive"></div><div class="ar-hint" aria-live="polite"></div>
@@ -82,7 +82,7 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
     /**
      * The user kicks. Resolves {aim:{x,y}, meter, auto}. timeMs: after it the kick is taken for him.
      */
-    askKick({shotSkill,keeperSkill,pressure=0,timeMs=10000,signal}){const wx=wxNow,win=timingWindow(shotSkill,keeperSkill,pressure,wx),amp=swayOf(shotSkill)*(wx?.sway??1);
+    askKick({shotSkill,keeperSkill,pressure=0,timeMs=10000,signal}){const wx=wxNow;let win=timingWindow(shotSkill,keeperSkill,pressure,wx),amp=swayOf(shotSkill)*(wx?.sway??1),feint=false;
       return ask(signal,({on,finish,loop})=>{let aim={x:0,y:1.15},touched=false,pointer=null,heldAt=null;const ck=shownClock();
         meter.hidden=false;sight.hidden=false;timer.hidden=false;let path=[];/* the curve is the finger's own path: a clear bow to one side while aiming bends the kick that way */
         const bowOf=()=>bowOfPath(path);
@@ -91,17 +91,20 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
         const drawFlight=()=>{if(!touched){flight.setAttribute('hidden','');return}const r=host.getBoundingClientRect(),c=cur(),[tx,ty]=stage.toScreen(c.x,c.y),[gx,gy]=stage.toScreen(0,0),sx=gx,sy=Math.min(r.height-60,gy+(r.height-gy)*.78),dx=tx-sx,dy=ty-sy,len=Math.hypot(dx,dy)||1,d=Math.max(-120,Math.min(120,bowDepth(path)));
           const mx=(sx+tx)/2+dy/len*d*2,my=(sy+ty)/2-dx/len*d*2;flight.removeAttribute('hidden');flight.firstElementChild.setAttribute('d',`M${sx.toFixed(1)} ${sy.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`)};   // no label, no button: the curve is only the shape of the finger's path
         
-        const w=meter.querySelector('.ar-window'),mk=meter.querySelector('.ar-marker');w.style.left=(win.from*100).toFixed(2)+'%';w.style.width=(win.width*100).toFixed(2)+'%';
+        const w=meter.querySelector('.ar-window'),mk=meter.querySelector('.ar-marker');const paintWindow=()=>{w.style.left=(win.from*100).toFixed(2)+'%';w.style.width=(win.width*100).toFixed(2)+'%'};paintWindow();
+        /* the feint: a second finger (or F) while aiming. The taker stutters in his run-up and the keeper may fall for it. The window narrows and the aim shakes more, for the rest of this kick. */
+        const armFeint=()=>{if(feint)return;feint=true;const fw=withFeint(wx,true);win=timingWindow(shotSkill,keeperSkill,pressure,fw);amp=swayOf(shotSkill)*(fw?.sway??1);paintWindow();curlBtn.textContent='הטעיה';curlBtn.hidden=false;curlBtn.classList.add('on');audio?.buzz?.('tap')};
         const cur=()=>{const s=swayAt(ck.ms/1000,amp);return {x:aim.x+s.dx,y:Math.max(.05,aim.y+s.dy)}};
         const pos=()=>heldAt===null?null:meterPosition(performance.now()-heldAt,win.speed);
-        const fire=auto=>{let c=cur(),m=pos(),curl=auto?0:bowOf();if(auto&&!touched){const k=aiKick(shotSkill,rng,wx);c=k.aim;m=k.meter;curl=k.curl||0}else if(m===null)m=aiKick(shotSkill,rng,wx).meter;
-          audio?.buzz?.('kick');finish({aim:{x:+c.x.toFixed(2),y:+c.y.toFixed(2)},meter:+m.toFixed(3),curl,auto:!!auto})};
+        const fire=auto=>{let c=cur(),m=pos(),curl=auto?0:bowOf();let f=feint;if(auto&&!touched){const k=aiKick(shotSkill,rng,wx);c=k.aim;m=k.meter;curl=k.curl||0;f=!!k.feint}else if(m===null)m=aiKick(shotSkill,rng,wx).meter;
+          audio?.buzz?.('kick');finish({aim:{x:+c.x.toFixed(2),y:+c.y.toFixed(2)},meter:+m.toFixed(3),curl,feint:f,auto:!!auto})};
         const setAim=e=>{path.push({x:e.clientX,y:e.clientY});const r=host.getBoundingClientRect();const [x,y]=stage.fromScreen(e.clientX-r.left,e.clientY-r.top-(e.pointerType==='touch'?TOUCH_LIFT:0));aim={x:clamp(x,-4.6,4.6),y:clamp(y,.12,3.2)};touched=true};
-        on(host,'pointerdown',e=>{if(pointer!==null||e.button>0||e.target.closest('button'))return;e.preventDefault();pointer=e.pointerId;heldAt=performance.now();try{host.setPointerCapture(e.pointerId)}catch(x){}setAim(e);audio?.unlock()});
+        on(host,'pointerdown',e=>{if(pointer!==null&&e.pointerId!==pointer&&heldAt!==null&&!e.target.closest('button')){e.preventDefault();armFeint();return}
+          if(pointer!==null||e.button>0||e.target.closest('button'))return;e.preventDefault();pointer=e.pointerId;heldAt=performance.now();try{host.setPointerCapture(e.pointerId)}catch(x){}setAim(e);audio?.unlock()});
         on(host,'pointermove',e=>{if(e.pointerId===pointer){e.preventDefault();setAim(e);paintCurl()}});
         on(host,'pointerup',e=>{if(e.pointerId!==pointer)return;e.preventDefault();setAim(e);paintCurl();fire(false)});
         on(host,'pointercancel',e=>{if(e.pointerId===pointer){pointer=null;heldAt=null;path=[];paintCurl()}});          // the system took the touch away: no kick
-        on(host,'keydown',e=>{const k=e.key;if(k==='ArrowLeft')aim.x=clamp(aim.x-.3,-4.6,4.6);else if(k==='ArrowRight')aim.x=clamp(aim.x+.3,-4.6,4.6);else if(k==='ArrowUp')aim.y=clamp(aim.y+.22,.12,3.2);else if(k==='ArrowDown')aim.y=clamp(aim.y-.22,.12,3.2);
+        on(host,'keydown',e=>{const k=e.key;if(k==='f'||k==='F'){armFeint();e.preventDefault();return}if(k==='ArrowLeft')aim.x=clamp(aim.x-.3,-4.6,4.6);else if(k==='ArrowRight')aim.x=clamp(aim.x+.3,-4.6,4.6);else if(k==='ArrowUp')aim.y=clamp(aim.y+.22,.12,3.2);else if(k==='ArrowDown')aim.y=clamp(aim.y-.22,.12,3.2);
           else if(k===' '||k==='Enter'){if(!e.repeat&&heldAt===null)heldAt=performance.now()}else return;touched=true;e.preventDefault()});
         on(host,'keyup',e=>{if((e.key===' '||e.key==='Enter')&&heldAt!==null&&pointer===null){e.preventDefault();fire(false)}});
         a11y.innerHTML=DIRS.map(d=>`<button type="button" class="sr" data-k="${d}">בעיטה ${DIR_NAME[d].replace('להישאר באמצע','לאמצע')}</button>`).join('');
@@ -109,8 +112,9 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
         loop(()=>{const left=1-ck.tick()/timeMs;timer.firstElementChild.style.transform=`scaleX(${Math.max(0,left).toFixed(3)})`;const m=pos();mk.style.left=((m??0)*100).toFixed(2)+'%';meter.classList.toggle('live',m!==null);meter.classList.toggle('in',m!==null&&m>=win.from&&m<=win.to);
           const c=cur();place(sight,c.x,c.y);if(wx?.drift){wdot.hidden=false;place(wdot,c.x+wx.drift,c.y)}drawFlight();sight.classList.toggle('out',frameOf(c.x,c.y)!=='in');if(left<=0)fire(true)});
         try{host.focus({preventScroll:true})}catch(e){}
-        api._kick=(x,y,m,c=0)=>finish({aim:{x,y},meter:m,curl:c,auto:false});   // tests
-        return()=>{flight.setAttribute('hidden','');curlBtn.hidden=true;wdot.hidden=true;meter.hidden=sight.hidden=timer.hidden=true;meter.classList.remove('live','in');a11y.innerHTML='';api._kick=null;try{pointer!==null&&host.releasePointerCapture(pointer)}catch(e){}}})},
+        api._kick=(x,y,m,c=0,f=false)=>finish({aim:{x,y},meter:m,curl:c,feint:!!f,auto:false});   // tests
+        api._feint=()=>armFeint();
+        return()=>{flight.setAttribute('hidden','');curlBtn.hidden=true;curlBtn.classList.remove('on');api._feint=null;wdot.hidden=true;meter.hidden=sight.hidden=timer.hidden=true;meter.classList.remove('live','in');a11y.innerHTML='';api._kick=null;try{pointer!==null&&host.releasePointerCapture(pointer)}catch(e){}}})},
     /**
      * The user keeps goal. Resolves {d:{x,y}, auto}: the point where the ring was released (the keeper goes exactly there); the middle when time runs out.
      */
@@ -149,8 +153,9 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
       host.addEventListener('pointerdown',skip,true);host.classList.add('replaying');replayEl.hidden=false;
       try{stage.replay(result,end)}catch(e){console.error(e);end()}})},
     /** The scorer's team runs in and hugs after the deciding goal. A tap skips it; never longer than 9 s. Resolves when it is over (at once without the 3D picture). */
-    celebrate({signal,goal=true}={}){return new Promise(resolve=>{if(disposed||signal?.aborted||!stage||typeof stage.celebrate!=='function')return resolve();let done=false;
-      const end=()=>{if(done)return;done=true;clearTimeout(t);signal?.removeEventListener('abort',end);host.removeEventListener('pointerdown',skip,true);try{stage.skipCelebration&&stage.skipCelebration()}catch(e){}host.removeAttribute('data-celebrating');resolve()};
+    celebrate({signal,goal=true,win=false}={}){return new Promise(resolve=>{if(disposed||signal?.aborted||!stage||typeof stage.celebrate!=='function')return resolve();let done=false;
+      if(win&&fx){fx.play('confetti',{screen:'game'});fx.play('flashes',{delay:.2,screen:'game'})}   /* the shoot-out is mine: foil and the photographers' flashes */
+      const end=()=>{if(done)return;done=true;clearTimeout(t);fx?.stopAll();signal?.removeEventListener('abort',end);host.removeEventListener('pointerdown',skip,true);try{stage.skipCelebration&&stage.skipCelebration()}catch(e){}host.removeAttribute('data-celebrating');resolve()};
       const skip=e=>{e.preventDefault();e.stopPropagation();end()};const t=setTimeout(end,9000);signal?.addEventListener('abort',end);host.addEventListener('pointerdown',skip,true);
       host.setAttribute('data-celebrating','1');try{stage.celebrate(end,{goal})}catch(e){console.error(e);end()}})},
     cheer(v){try{stage?.cheer(v)}catch(e){}},pause(){try{stage?.pause()}catch(e){}},resume(){try{stage?.resume()}catch(e){}},

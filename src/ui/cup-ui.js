@@ -22,7 +22,7 @@ async function photoToAvatar(file){const url=URL.createObjectURL(file);try{const
 const pct=(g,k)=>k?Math.round(g/k*100)+'%':'—';
 
 export function cupFeature(C){
-  const {cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,hostWeather=()=>'clear',setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub}=C;
+  const {fx,cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,hostWeather=()=>'clear',setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub}=C;
   S.avatar=cleanAvatar(store.get('avatar',''));
   const X={net:null,room:null,R:null,matchKey:'',startT:0,waitT:0,done:false,submitted:false};
   if(new URLSearchParams(location.search).has('debug'))window.__cup=X;
@@ -36,7 +36,7 @@ export function cupFeature(C){
   const avOf=id=>X.net?.avatarOf(id)||X.net?.cup?.players[id]?.av||'';
   const playerLine=(cup,id,extra='')=>{const p=id&&cup.players[id];if(!p)return `<div class="cp empty"><span class="av ini" aria-hidden="true">?</span><b>—</b></div>`;return `<div class="cp${id===S.pid?' me':''}">${avatarHtml(avOf(id),p.name)}<b>${esc(p.name)}</b>${extra}</div>`};
   const closeMatch=()=>{clearTimeout(X.waitT);clearTimeout(X.closeT);if(X.room){try{X.room.close()}catch(e){}X.room=null}X.R=null};
-  function closeCup(){closeMatch();clearInterval(X.startT);if(X.net){try{X.net.close()}catch(e){}X.net=null}X.matchKey='';X.done=false;X.submitted=false;X.shown=false;store.set('cupActive','')}
+  function closeCup(){closeMatch();clearInterval(X.startT);X.fireworks=false;if(X.net){try{X.net.close()}catch(e){}X.net=null}X.matchKey='';X.done=false;X.submitted=false;X.shown=false;store.set('cupActive','')}
 
   /* ---------- the start: the next public cup, or one for friends ---------- */
   async function home(error=''){const t=await ensureTransport(),off=!t.available;const at=nextSlot(Date.now());const active=(()=>{try{const a=JSON.parse(store.get('cupActive','null'));return a&&Date.now()<a.at+3*3600e3?a:null}catch(e){return null}})();
@@ -165,6 +165,7 @@ export function cupFeature(C){
       ${res?`<p class="note">הגמר: ${esc(nameOf(cup,final.a))} <b>${res.ga}:${res.gb}</b> ${esc(nameOf(cup,final.b))}${res.kind!=='played'?' (בויתור)':''}</p>`:''}
       <p class="note" id="kmsg">${!cup.players[S.pid]?'':X.kingState==='ok'?'התוצאה שלך נרשמה בטבלת מלך הפנדלים.':X.kingState==='small'?'טורניר של פחות מ־4 שחקנים לא נספר בטבלה העולמית.':'התוצאה נשמרה בטלפון. הטבלה העולמית לא זמינה כרגע.'}</p>
       <button type="button" class="btn big" id="kingbtn">👑 מלך הפנדלים</button><button type="button" class="btn big alt" id="tbl">לטבלת הטורניר</button><button type="button" class="btn ghost" id="share2">שתף את הניצחון</button><button type="button" class="btn ghost" id="out">יציאה</button></main>`,el=>{
+      if(mine&&!X.fireworks){X.fireworks=true;fx?.play('fireworks',{screen:'cuptrophy',repeat:1})}   /* the title is mine: once, not again when I come back from the table */
       el.querySelector('#kingbtn').onclick=()=>kingScreen(()=>trophy());el.querySelector('#tbl').onclick=()=>bracket();el.querySelector('#out').onclick=()=>{closeCup();intro()};
       el.querySelector('#share2').onclick=async()=>{const u=new URL(location.href);u.search='';u.hash='';const data={title:'Penalty Hero',text:mine?'ניצחתי בליגת הפנדלים 🏆 בואו לנסות לנצח אותי':`${p?.name||'שחקן'} ניצח בליגת הפנדלים 🏆`,url:u.href};try{if(navigator.share)return await navigator.share(data)}catch(e){if(e&&e.name==='AbortError')return}
         try{await navigator.clipboard.writeText(data.text+' '+data.url);toast('הועתק')}catch(e){}}})}

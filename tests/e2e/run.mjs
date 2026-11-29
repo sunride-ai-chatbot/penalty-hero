@@ -357,5 +357,31 @@ await step('weather: the daily card tells today\'s conditions; the mist stadium 
   await p.evaluate(()=>window.__ph.arena._kick(2.5,1.2,.74));await p.waitForTimeout(600);await p.waitForFunction(()=>window.__ph.arena._kick,null,{timeout:90000});await p.waitForTimeout(500);assert.equal(await p.$eval('.ar-wdot',e=>e.hidden),false,'the next kick shows the green dot where the ball will end up');
   await ctx.close()});
 
+await step('feint: a second finger while aiming narrows the white window and says so; the cup win lights fireworks that leave with the screen',async()=>{const ctx=await phone();
+  await ctx.addInitScript(()=>{if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify({v:1,played:3,wins:1,goals:7,shots:9}))});
+  const p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await fillName(p,'גיל');
+  await tile(p,'cpu');await pickClub(p,'fr',null,'e:psg');await p.click('#draw');await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
+  await p.waitForFunction(()=>window.__ph&&window.__ph.arena&&window.__ph.arena._kick,null,{timeout:90000});
+  const width=()=>p.$eval('.ar-window',e=>parseFloat(e.style.width));const w0=await width();assert.equal(await p.$eval('.ar-curl',e=>e.hidden),true,'nothing said before');
+  await p.evaluate(()=>{const h=document.querySelector('#arena'),mk=(t,id,x,y)=>h.dispatchEvent(new PointerEvent(t,{pointerId:id,pointerType:'touch',isPrimary:id===1,clientX:x,clientY:y,bubbles:true,cancelable:true,button:0}));mk('pointerdown',1,195,300);mk('pointerdown',2,260,420)});
+  const w1=await width();assert.ok(w1<w0*.8&&w1>w0*.7,`the window narrows to three quarters: ${w0} -> ${w1}`);assert.equal(await p.textContent('.ar-curl'),'הטעיה');assert.equal(await p.$eval('.ar-curl',e=>e.hidden),false,'the word is shown');
+  await p.evaluate(()=>{const h=document.querySelector('#arena');h.dispatchEvent(new PointerEvent('pointerup',{pointerId:1,pointerType:'touch',isPrimary:true,clientX:195,clientY:300,bubbles:true,cancelable:true,button:0}))});
+  await p.waitForFunction(()=>!window.__ph.arena._kick,null,{timeout:5000});await p.waitForTimeout(400);assert.equal(await p.$eval('.ar-curl',e=>e.hidden),true,'the word goes with the kick');
+  await p.click('#quit').catch(()=>{});await p.waitForTimeout(300);
+  // the cup win: fireworks on the screen, none after leaving it
+  await p.goto(BASE+'?debug&view=2d');await p.waitForSelector(HOME);await tile(p,'tour');await p.waitForSelector('#app[data-screen=pick]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=cup]');await p.click('#go');await p.waitForSelector('.tn.opp');
+  await p.evaluate(()=>{const T=window.__tour;T.over=true;T.champion=T.my;window.__tourShow()});await p.waitForSelector('.tree-next');assert.match(await p.textContent('.tree-next'),/זכית בגביע/);
+  await p.waitForFunction(()=>document.querySelector('.stand-fx')&&getComputedStyle(document.querySelector('.stand-fx')).mixBlendMode==='screen',null,{timeout:5000});
+  assert.equal(await p.$eval('.stand-fx',e=>getComputedStyle(e).pointerEvents),'none','it never blocks a tap');
+  await p.click('#home');await p.waitForSelector(HOME);await p.waitForFunction(()=>!document.querySelector('.stand-fx'),null,{timeout:3000});
+  await ctx.close()});
+
+await step('menu music: the track is short and starts loading before the first tap, so the first tap only has to play it',async()=>{const ctx=await phone(),p=await page(ctx);const asked=[];p.on('request',r=>{if(/menu-music\.m4a/.test(r.url()))asked.push(Date.now())});
+  await p.goto(BASE+'?debug');await p.waitForSelector(HOME);await p.waitForTimeout(1500);assert.ok(asked.length>0,'the file was asked for without any tap');
+  const secs=await p.evaluate(()=>new Promise(r=>{const a=new Audio('/assets/audio/menu-music.m4a');a.preload='metadata';a.onloadedmetadata=()=>r(a.duration);a.onerror=()=>r(-1)}));assert.ok(secs>60&&secs<90,'a loop of about a minute and a quarter, not three minutes: '+secs);
+  await p.click('.splash',{timeout:2000}).catch(()=>{});await p.mouse.click(200,400);await p.waitForFunction(()=>window.__audio.musicState().playing,null,{timeout:6000});
+  const t0=Date.now();await p.waitForFunction(()=>window.__audio.musicState().at>.3,null,{timeout:6000});assert.ok(Date.now()-t0<2500,'it is playing within a moment of the tap');
+  await ctx.close()});
+
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);

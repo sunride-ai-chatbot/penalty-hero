@@ -18,9 +18,9 @@ export const PROTOCOL=3;
 const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 export async function sha256(text){return hex(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))}
 export function randomNonce(){const a=new Uint8Array(16);globalThis.crypto.getRandomValues(a);return hex(a)}
-export const encodeChoice=c=>c.d?('d:'+c.d.x.toFixed(2)+':'+c.d.y.toFixed(2)):('k:'+c.x.toFixed(2)+':'+c.y.toFixed(2)+':'+c.m.toFixed(3)+':'+(c.c||0));
+export const encodeChoice=c=>c.d?('d:'+c.d.x.toFixed(2)+':'+c.d.y.toFixed(2)):('k:'+c.x.toFixed(2)+':'+c.y.toFixed(2)+':'+c.m.toFixed(3)+':'+(c.c||0)+':'+(c.f?1:0));
 export function validChoice(c,kicker){if(!c||typeof c!=='object')return false;
-  if(kicker)return Number.isFinite(c.x)&&Number.isFinite(c.y)&&Number.isFinite(c.m)&&Math.abs(c.x)<=6&&c.y>=0&&c.y<=4&&c.m>=.05&&c.m<=1&&(c.c===0||c.c===1||c.c===-1);
+  if(kicker)return Number.isFinite(c.x)&&Number.isFinite(c.y)&&Number.isFinite(c.m)&&Math.abs(c.x)<=6&&c.y>=0&&c.y<=4&&c.m>=.05&&c.m<=1&&(c.c===0||c.c===1||c.c===-1)&&(c.f===undefined||c.f===0||c.f===1);
   return !!c.d&&typeof c.d==='object'&&Number.isFinite(c.d.x)&&Number.isFinite(c.d.y)&&Math.abs(c.d.x)<=3.5&&c.d.y>=.1&&c.d.y<=2.5}
 export const MSG={connecting:'מתחבר…',full:'החדר הזה כבר מלא',version:'הגרסאות של שני הטלפונים שונות. רעננו את המשחק בשניהם ונסו שוב.',mismatch:'הנתונים מהטלפון השני לא תואמים. המשחק הופסק.',left:'היריב עזב את המשחק',silent:'אין תשובה מהיריב. בדקו את החיבור ונסו שוב.',nobody:'אף אחד לא הצטרף לחדר',offline:'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.',service:'שירות המשחק ברשת לא זמין כרגע. נסו שוב בעוד כמה דקות.'};
 
@@ -75,7 +75,7 @@ export function createRoom({connect,code,host,me,catalog,resolveTeam,on,weather=
   const api={id,code,host,get state(){return state},get peerName(){return peerName},get peerTeam(){return peerTeam},get wantAgain(){return wantAgain},get theirAgain(){return theirAgain},
     /** My choice for kick k ({x,y,m} when I kick, {d} when I keep). Resolves with both choices and the shared seed. */
     exchange(k,choice,iKick){return new Promise(async(resolve,reject)=>{if(closed||!duel)return reject(new Error(MSG.left));const K=kickOf(k);if(K.mine)return reject(new Error('kick '+k+' already played'));
-      const nonce=randomNonce();const clean=iKick?{x:+(+choice.x).toFixed(2),y:+(+choice.y).toFixed(2),m:+(+choice.m).toFixed(3),c:+choice.c>0?1:+choice.c<0?-1:0}:{d:{x:+(+choice.d.x).toFixed(2),y:+(+choice.d.y).toFixed(2)}};
+      const nonce=randomNonce();const clean=iKick?{x:+(+choice.x).toFixed(2),y:+(+choice.y).toFixed(2),m:+(+choice.m).toFixed(3),c:+choice.c>0?1:+choice.c<0?-1:0,f:+choice.f>0?1:0}:{d:{x:+(+choice.d.x).toFixed(2),y:+(+choice.d.y).toFixed(2)}};
       if(!validChoice(clean,iKick)){kicks.delete(k);return reject(new Error('invalid choice'))}
       K.mine={choice:clean,nonce,h:await sha256(encodeChoice(clean)+'|'+nonce)};K.iKick=iKick;K.resolve=resolve;K.reject=reject;if(closed)return reject(new Error(MSG.left));
       send({t:'c',n:duel.n,k,h:K.mine.h});step(k)})},

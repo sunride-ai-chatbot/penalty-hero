@@ -6,6 +6,7 @@
 // Pointer Events with capture; pointercancel never kicks; every listener and timer dies with the AbortSignal.
 import {bowOf as bowOfPath,bowDepth} from '../core/gesture.js';
 import {clamp,meterPosition,timingWindow,swayOf,swayAt,frameOf,zoneOf,pointOfDive,ZONE,DIRS,aiKick,makeRng} from '../core/rules.js';
+import {weatherLine} from '../core/weather.js';
 const TOUCH_LIFT=56;                 // px: the sight rides above a finger so it is never hidden under it
 const DIR_NAME={UL:'למעלה שמאלה',U:'למעלה',UR:'למעלה ימינה',L:'שמאלה',C:'להישאר באמצע',R:'ימינה',DL:'למטה שמאלה',D:'למטה',DR:'למטה ימינה'};
 class Aborted extends Error{constructor(){super('aborted');this.name='AbortError'}}
@@ -16,12 +17,12 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
   host.classList.add('game-arena');host.tabIndex=0;
   host.innerHTML=`<div class="ar-view"></div><div class="ar-load" role="status">טוען את האצטדיון…</div>
     <div class="ar-role" aria-live="assertive"></div><div class="ar-chip" hidden></div><div class="ar-flash" aria-live="assertive"></div><div class="ar-hint" aria-live="polite"></div>
-    <div class="ar-sight" hidden><b></b></div><div class="ar-target" hidden></div><div class="ar-mark" hidden><b></b></div><div class="ar-land" hidden></div><svg class="ar-pull" hidden aria-hidden="true"><line/></svg><svg class="ar-flight" hidden aria-hidden="true"><path/></svg>
+    <div class="ar-fog" hidden aria-hidden="true"></div><div class="ar-wind" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="ar-wx" hidden role="status"></div><div class="ar-sight" hidden><b></b></div><div class="ar-wdot" hidden aria-hidden="true"><b></b></div><div class="ar-target" hidden></div><div class="ar-mark" hidden><b></b></div><div class="ar-land" hidden></div><svg class="ar-pull" hidden aria-hidden="true"><line/></svg><svg class="ar-flight" hidden aria-hidden="true"><path/></svg>
     <div class="ar-meter" dir="ltr" hidden aria-label="מד דיוק ועוצמה"><span class="ar-window"></span><i class="ar-marker"></i><em>חלש</em><em>חזק</em></div>
     <div class="ar-timer" hidden aria-hidden="true"><i></i></div><div class="ar-curl" hidden aria-live="polite"></div><div class="ar-replay" hidden><b>חזרה</b><span>גע כדי לדלג</span></div><div class="ar-pulse" aria-hidden="true"></div><div class="ar-a11y"></div>${debug?'<pre class="ar-debug" dir="ltr"></pre><div class="ar-zones"></div>':''}`;
-  const $=s=>host.querySelector(s),view=$('.ar-view'),loadEl=$('.ar-load'),flashEl=$('.ar-flash'),hintEl=$('.ar-hint'),sight=$('.ar-sight'),target=$('.ar-target'),markEl=$('.ar-mark'),landEl=$('.ar-land'),pull=$('.ar-pull'),meter=$('.ar-meter'),timer=$('.ar-timer'),a11y=$('.ar-a11y'),curlBtn=$('.ar-curl'),replayEl=$('.ar-replay'),flight=$('.ar-flight');
+  const $=s=>host.querySelector(s),view=$('.ar-view'),loadEl=$('.ar-load'),flashEl=$('.ar-flash'),hintEl=$('.ar-hint'),sight=$('.ar-sight'),target=$('.ar-target'),markEl=$('.ar-mark'),landEl=$('.ar-land'),pull=$('.ar-pull'),meter=$('.ar-meter'),timer=$('.ar-timer'),a11y=$('.ar-a11y'),curlBtn=$('.ar-curl'),replayEl=$('.ar-replay'),flight=$('.ar-flight'),wxEl=$('.ar-wx'),fogEl=$('.ar-fog'),windEl=$('.ar-wind'),wdot=$('.ar-wdot');
   const CURL_TEXT={'0':'בעיטה ישרה','1':'עיקול ימינה ↷','-1':'עיקול שמאלה ↶'};
-  let stage=null,disposed=false,flashT=0,roleT=0,debugT=0,lastInfo={},curlPref=0;const rng=makeRng((Math.random()*2**32)>>>0);
+  let stage=null,disposed=false,flashT=0,roleT=0,debugT=0,lastInfo={},curlPref=0,wxNow=null;const rng=makeRng((Math.random()*2**32)>>>0);
   /* rain in the "rain" stadium: a thin layer of drops over the picture, drawn on a small canvas only while it rains */
   let rainCv=null,rainRaf=0;
   const rain=on=>{if(!on){cancelAnimationFrame(rainRaf);rainRaf=0;if(rainCv){rainCv.remove();rainCv=null}return}
@@ -58,11 +59,14 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
 
   const api={broken:false,slow:false,get stage(){return stage},get kind(){return stage?.kind},
     /** (re)build the picture for a kick; resolves when the taker's film and the stadium are on the GPU */
-    async scene(opts){if(disposed)return false;const L=look&&look();if(L)opts={...opts,skin:L.skin,mood:L.field&&L.field!=='auto'?L.field:opts.mood};rain(opts.mood==='rain');if(!stage||api.broken){api.broken=false;return build(opts)}try{stage.reset(opts);return true}catch(e){return build(opts)}},
+    async scene(opts){if(disposed)return false;const L=look&&look();if(L)opts={...opts,skin:L.skin,mood:wxNow?.force&&wxNow.field?wxNow.field:L.field&&L.field!=='auto'?L.field:opts.mood};rain(opts.mood==='rain');if(!stage||api.broken){api.broken=false;return build(opts)}try{stage.reset(opts);return true}catch(e){return build(opts)}},
     mark(t){landAt=null;landEl.hidden=true;markAt=t?{x:t.x,y:t.y}:null;markEl.hidden=!markAt;markEl.className='ar-mark';if(markAt&&stage){place(markEl,markAt.x,markAt.y);markGo()}},
     markHit(x,y,grade){if(!markAt)return;landAt={x:clamp(x,-6,6),y:clamp(y,.05,4)};landEl.hidden=false;landEl.className='ar-land '+(grade||'');markEl.classList.add(grade||'');if(stage){place(landEl,landAt.x,landAt.y);markGo()}},
     markOff(){markAt=landAt=null;markEl.hidden=landEl.hidden=true},
     hint(text){hintEl.textContent=text||''},info(o){lastInfo={...lastInfo,...o}},
+    /** the conditions on the pitch for the kicks that follow (weather.js): a pill with the words, fog, streaks of wind. They also reach askKick below. */
+    weather(wx){wxNow=wx&&wx.id!=='clear'?wx:null;const line=weatherLine(wxNow);wxEl.textContent=line;wxEl.hidden=!line;wxEl.dataset.id=wxNow?.id||'';
+      fogEl.hidden=wxNow?.id!=='mist';windEl.hidden=!wxNow?.drift;windEl.className='ar-wind '+((wxNow?.drift||0)<0?'l':'r')+(Math.abs(wxNow?.drift||0)>.4?' strong':'');if(!wxNow?.drift)wdot.hidden=true},
     /**
      * Say, unmistakably, which of the two I am for this kick. Both phones show the same picture (the taker from behind),
      * so the role is spelled out three ways: a large banner as the kick opens, a coloured frame around the arena for
@@ -78,7 +82,7 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
     /**
      * The user kicks. Resolves {aim:{x,y}, meter, auto}. timeMs: after it the kick is taken for him.
      */
-    askKick({shotSkill,keeperSkill,pressure=0,timeMs=10000,signal}){const win=timingWindow(shotSkill,keeperSkill,pressure),amp=swayOf(shotSkill);
+    askKick({shotSkill,keeperSkill,pressure=0,timeMs=10000,signal}){const wx=wxNow,win=timingWindow(shotSkill,keeperSkill,pressure,wx),amp=swayOf(shotSkill)*(wx?.sway??1);
       return ask(signal,({on,finish,loop})=>{let aim={x:0,y:1.15},touched=false,pointer=null,heldAt=null;const ck=shownClock();
         meter.hidden=false;sight.hidden=false;timer.hidden=false;let path=[];/* the curve is the finger's own path: a clear bow to one side while aiming bends the kick that way */
         const bowOf=()=>bowOfPath(path);
@@ -90,7 +94,7 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
         const w=meter.querySelector('.ar-window'),mk=meter.querySelector('.ar-marker');w.style.left=(win.from*100).toFixed(2)+'%';w.style.width=(win.width*100).toFixed(2)+'%';
         const cur=()=>{const s=swayAt(ck.ms/1000,amp);return {x:aim.x+s.dx,y:Math.max(.05,aim.y+s.dy)}};
         const pos=()=>heldAt===null?null:meterPosition(performance.now()-heldAt,win.speed);
-        const fire=auto=>{let c=cur(),m=pos(),curl=auto?0:bowOf();if(auto&&!touched){const k=aiKick(shotSkill,rng);c=k.aim;m=k.meter;curl=k.curl||0}else if(m===null)m=aiKick(shotSkill,rng).meter;
+        const fire=auto=>{let c=cur(),m=pos(),curl=auto?0:bowOf();if(auto&&!touched){const k=aiKick(shotSkill,rng,wx);c=k.aim;m=k.meter;curl=k.curl||0}else if(m===null)m=aiKick(shotSkill,rng,wx).meter;
           audio?.buzz?.('kick');finish({aim:{x:+c.x.toFixed(2),y:+c.y.toFixed(2)},meter:+m.toFixed(3),curl,auto:!!auto})};
         const setAim=e=>{path.push({x:e.clientX,y:e.clientY});const r=host.getBoundingClientRect();const [x,y]=stage.fromScreen(e.clientX-r.left,e.clientY-r.top-(e.pointerType==='touch'?TOUCH_LIFT:0));aim={x:clamp(x,-4.6,4.6),y:clamp(y,.12,3.2)};touched=true};
         on(host,'pointerdown',e=>{if(pointer!==null||e.button>0||e.target.closest('button'))return;e.preventDefault();pointer=e.pointerId;heldAt=performance.now();try{host.setPointerCapture(e.pointerId)}catch(x){}setAim(e);audio?.unlock()});
@@ -103,10 +107,10 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
         a11y.innerHTML=DIRS.map(d=>`<button type="button" class="sr" data-k="${d}">בעיטה ${DIR_NAME[d].replace('להישאר באמצע','לאמצע')}</button>`).join('');
         on(a11y,'click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const z=ZONE[b.dataset.k];aim={x:z[0]*1.1,y:z[1]};touched=true;fire(true)});
         loop(()=>{const left=1-ck.tick()/timeMs;timer.firstElementChild.style.transform=`scaleX(${Math.max(0,left).toFixed(3)})`;const m=pos();mk.style.left=((m??0)*100).toFixed(2)+'%';meter.classList.toggle('live',m!==null);meter.classList.toggle('in',m!==null&&m>=win.from&&m<=win.to);
-          const c=cur();place(sight,c.x,c.y);drawFlight();sight.classList.toggle('out',frameOf(c.x,c.y)!=='in');if(left<=0)fire(true)});
+          const c=cur();place(sight,c.x,c.y);if(wx?.drift){wdot.hidden=false;place(wdot,c.x+wx.drift,c.y)}drawFlight();sight.classList.toggle('out',frameOf(c.x,c.y)!=='in');if(left<=0)fire(true)});
         try{host.focus({preventScroll:true})}catch(e){}
         api._kick=(x,y,m,c=0)=>finish({aim:{x,y},meter:m,curl:c,auto:false});   // tests
-        return()=>{flight.setAttribute('hidden','');curlBtn.hidden=true;meter.hidden=sight.hidden=timer.hidden=true;meter.classList.remove('live','in');a11y.innerHTML='';api._kick=null;try{pointer!==null&&host.releasePointerCapture(pointer)}catch(e){}}})},
+        return()=>{flight.setAttribute('hidden','');curlBtn.hidden=true;wdot.hidden=true;meter.hidden=sight.hidden=timer.hidden=true;meter.classList.remove('live','in');a11y.innerHTML='';api._kick=null;try{pointer!==null&&host.releasePointerCapture(pointer)}catch(e){}}})},
     /**
      * The user keeps goal. Resolves {d:{x,y}, auto}: the point where the ring was released (the keeper goes exactly there); the middle when time runs out.
      */

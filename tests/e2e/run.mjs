@@ -344,5 +344,18 @@ await step('practice: a spot is marked on the goal, every kick tells how many ce
   assert.equal(await p.$('#panel [data-act=again]'),null,'one round a day: no second go today');assert.ok(await p.isVisible('#panel .res-streak'),'the day is told as done');await p.click('#panel [data-act=home]');await p.waitForSelector(HOME);assert.equal(await p.$$eval('.mtile.done',b=>b.map(x=>x.dataset.mode).join()),'prac','the practice tile is green until tomorrow');
   await tile(p,'stats');assert.match(await p.textContent('.statlist'),/תרגול: דיוק \/ שיא/);await ctx.close()});
 
+await step('weather: the daily card tells today\'s conditions; the mist stadium shows its pill, the fog and the swaying sight in a duel; wind shows streaks and the green dot',async()=>{const ctx=await phone();
+  await ctx.addInitScript(()=>{if(!localStorage.getItem('ph.look')){localStorage.setItem('ph.stats',JSON.stringify({v:1,played:3,wins:1,goals:7,shots:9,daily:{bestStreak:3,streak:3,scores:{}}}));localStorage.setItem('ph.look',JSON.stringify({ball:'classic',field:'mist'}))}});
+  const p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await fillName(p,'דנה');
+  await tile(p,'daily');await p.waitForSelector('#app[data-screen=daily] .wx-today');assert.match(await p.textContent('.wx-today'),/תנאי היום/);assert.ok((await p.textContent('.wx-today')).replace('תנאי היום','').trim().length>3,'today\'s picture is written out');
+  await p.click('[data-back]');await p.waitForSelector(HOME);
+  await tile(p,'cpu');await pickClub(p,'fr',null,'e:psg');await p.click('#draw');await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
+  await p.waitForFunction(()=>window.__ph&&window.__ph.arena&&window.__ph.arena._kick,null,{timeout:90000});
+  assert.match(await p.textContent('.ar-wx'),/ערפל/,'the pill names the mist');assert.equal(await p.$eval('.ar-fog',e=>e.hidden),false,'the fog is on');
+  await p.evaluate(async()=>{const m=await import('/src/core/weather.js');window.__ph.arena.weather(m.weatherOf('gale-r',true))});
+  assert.match(await p.textContent('.ar-wx'),/רוח חזקה.*ימינה/,'the pill says which way and how far');assert.equal(await p.$eval('.ar-wind',e=>e.hidden),false,'wind streaks');assert.equal(await p.$eval('.ar-fog',e=>e.hidden),true,'no fog in the wind');
+  await p.evaluate(()=>window.__ph.arena._kick(2.5,1.2,.74));await p.waitForTimeout(600);await p.waitForFunction(()=>window.__ph.arena._kick,null,{timeout:90000});await p.waitForTimeout(500);assert.equal(await p.$eval('.ar-wdot',e=>e.hidden),false,'the next kick shows the green dot where the ball will end up');
+  await ctx.close()});
+
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);

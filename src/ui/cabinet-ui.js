@@ -1,5 +1,6 @@
 // The trophy cabinet: medals for what the player has done, and the balls and stadiums some of them open. The choice is kept on the phone.
 import {revealArt,ballPercent,confettiHtml,sparklesHtml} from './reveal-fx.js';
+import {fieldWeather} from '../core/weather.js';
 import {BALLS,FIELDS,medalsOf,ownedOf,askOf,prizeName,freshMedals,ballById,fieldById,parseLook,parseSeen,pendingPrizes,parseRevealed} from '../core/rewards.js';
 import {esc} from './crest.js';
 import {ic} from './icons.js';
@@ -47,7 +48,7 @@ export function cabinetFeature(C){const {S,show,top,store,intro,audio,asset=p=>p
     /* one card: the artwork, and a dark plate with the live name and the state. Selected: gold glow + a check. Locked: the padlock and what opens it. */
     const item=(kind,x)=>{const has=shown(kind,x.id),on=(kind==='ball'?S.look.ball:S.look.field)===x.id;
       const state=on?`${ic('check',{size:15})}<span>נבחר</span>`:has?'<span>לבחירה</span>':`${ic('lock',{size:16})}<span><span class="sr">נעול: </span>${esc(askOf(kind,x.id))}</span>`;
-      return `<button type="button" class="cab-item${on?' on':''}${has?'':' lock'}" data-kind="${kind}" data-id="${x.id}" aria-pressed="${on}"><span class="cab-art"><img src="${esc(asset(artPath(kind,x.id)))}" alt="" width="558" height="288" decoding="async"></span><span class="cab-plate">${on?`<span class="cab-tick" aria-hidden="true">${ic('check',{size:26})}</span>`:''}<strong>${has?esc(kind==='field'?x.title:x.name):'???'}</strong><small>${state}</small></span></button>`};
+      return `<button type="button" class="cab-item${on?' on':''}${has?'':' lock'}" data-kind="${kind}" data-id="${x.id}" aria-pressed="${on}"><span class="cab-art"><img src="${esc(asset(artPath(kind,x.id)))}" alt="" width="558" height="288" decoding="async"></span><span class="cab-plate">${on?`<span class="cab-tick" aria-hidden="true">${ic('check',{size:26})}</span>`:''}<strong>${has?esc(kind==='field'?x.title:x.name):'???'}</strong><small>${state}</small>${kind==='field'&&has&&fieldWeather(x.id).tip?`<em class="fx">${esc(fieldWeather(x.id).tip)}</em>`:''}</span></button>`};
     const pct=m=>Math.round(m.pct*100);
     const row=m=>{const pr=m.opens?`<small>פרס: ${m.done&&shown(m.opens.ball?'ball':'field',m.opens.ball||m.opens.field)?esc(prizeName(m)):'???'}</small>`:'';
       return `<div class="medal${m.done?' done':''}" role="group" aria-label="${esc(m.title)}: ${m.done?'הושלם':m.value+' מתוך '+m.need}"><img class="mcap" src="${esc(asset(badgePath(m.id)))}" alt="" width="244" height="170" loading="lazy" decoding="async"><div class="mbody"><div class="mtop"><bdi class="cnt">${m.value}/${m.need}</bdi><div class="mtx"><strong>${esc(m.title)}</strong>${pr}</div></div><div class="mbar" role="progressbar" aria-label="${esc(m.title)}" aria-valuemin="0" aria-valuemax="${m.need}" aria-valuenow="${m.value}"><b style="--p:${pct(m)}%"></b></div></div><span class="mst" aria-hidden="true">${m.done?DONE_SVG:'<i class="ring"></i>'}</span></div>`};

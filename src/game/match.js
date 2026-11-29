@@ -13,10 +13,11 @@ const callBag=makeCallBag();   // one bag for the whole visit: ten different goa
  * first     who kicks first
  * net       null against the computer, else {exchange(k, choice, iKick)}
  * hud       {turn(info), marks(duel), wait(text)}
+ * wx        the conditions on the pitch (weather.js): null is clear
  * Resolves {winner, score, won}. Rejects with AbortError when left, or with the network's message.
  */
-export async function runDuel({arena,audio,sides,me,first,net=null,hud,signal,timeKick=10000,timeDive=net?10000:4500}){
-  const duel=createDuel(first),local=makeRng((Math.random()*2**32)>>>0);
+export async function runDuel({arena,audio,sides,me,first,net=null,hud,signal,timeKick=10000,timeDive=net?10000:4500,wx=null}){
+  const duel=createDuel(first),local=makeRng((Math.random()*2**32)>>>0);arena.weather&&arena.weather(wx);   // the same condition on both phones (weather.js)
   while(!duel.winner){
     const turn=turnOf(duel),T=sides[turn.side],G=sides[turn.keeperSide],iKick=turn.side===me;
     const taker=T.order[takerIndex(T.order.length,turn.index)],keeper=G.keeper,kits=kitsFor(T,G);
@@ -34,9 +35,9 @@ export async function runDuel({arena,audio,sides,me,first,net=null,hud,signal,ti
         arena.hint('ממתין לבעיטה…');const x=await net.exchange(turn.k,{d:c.d},false);kick={aim:{x:x.kick.x,y:x.kick.y},meter:x.kick.m,curl:x.kick.c};dive=x.dive;seed=x.seed}
     }else{seed='cpu:'+Math.floor(local()*2**32).toString(16)+':'+turn.k;
       if(iKick){arena.hint('החזק, כוון ושחרר כשהסמן באזור הלבן. קשת באצבע מעקלת');const c=await arena.askKick({shotSkill:taker.shot,keeperSkill:keeper.keep,pressure,timeMs:timeKick,signal});kick={aim:c.aim,meter:c.meter,curl:c.curl};dive=aiDive(keeper.keep,local)}
-      else{arena.hint('אתה בשער: גרור את העיגול למקום הזינוק ושחרר');const c=await arena.askDive({timeMs:timeDive,signal});dive=c.d;const k=aiKick(taker.shot,local);kick={aim:k.aim,meter:k.meter,curl:k.curl};await sleep(250,signal)}}
+      else{arena.hint('אתה בשער: גרור את העיגול למקום הזינוק ושחרר');const c=await arena.askDive({timeMs:timeDive,signal});dive=c.d;const k=aiKick(taker.shot,local,wx);kick={aim:k.aim,meter:k.meter,curl:k.curl};await sleep(250,signal)}}
     if(signal?.aborted)throw Object.assign(new Error('aborted'),{name:'AbortError'});
-    const result=resolveKick({aim:kick.aim,meter:kick.meter,shotSkill:taker.shot,keeperSkill:keeper.keep,dive,curl:kick.curl||0,rng:makeRng(String(seed))});
+    const result=resolveKick({aim:kick.aim,meter:kick.meter,shotSkill:taker.shot,keeperSkill:keeper.keep,dive,curl:kick.curl||0,rng:makeRng(String(seed)),wx});
     const ends=endsDuel(duel,result.out==='goal');
     arena.hint('');arena.roleOff();arena.info({dive:result.keeper.dir,how:`${result.how} x${result.x} y${result.y} p${result.power}`});
     const settle=()=>{if(!recordKick(duel,turn.k,result.out))return;            // once: a second callback, a replayed frame or a repeated message changes nothing

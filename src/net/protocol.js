@@ -2,7 +2,7 @@
 //
 // Protocol v3 (not compatible with the source game's v1 — the room prefix differs, so the two never meet):
 //   hi     guest -> host   {team, name, rules, catalog}           repeated until `start` arrives
-//   start  host  -> guest  {to, n, a:{team,name,hash}, b:{team,name,hash}, first, salt}
+//   start  host  -> guest  {to, n, a:{team,name,hash}, b:{team,name,hash}, first, salt, w}   w: the conditions on the pitch (weather.js), the host's choice
 //   c      both            {n, k, h}        commitment for kick k: h = SHA-256(choice + '|' + nonce)
 //   r      both            {n, k, choice, nonce}   sent only after the other side's commitment arrived
 //   again  both            {team}           wants another duel in this room (maybe with another club)
@@ -31,9 +31,10 @@ export const MSG={connecting:'מתחבר…',full:'החדר הזה כבר מלא
  *   me           () => {team, name, hash}   my club id, my name, my squad's hash — read again for every duel
  *   catalog      catalog version string
  *   resolveTeam  async teamId => squad hash, or null when this phone does not know the club
+ *   weather      () => id of the conditions for the next duel (the host's side; the guest takes what the start message says)
  *   on           {state(s), start({a,b,first,mine,n}), again(peerWants), fail(message)}
  */
-export function createRoom({connect,code,host,me,catalog,resolveTeam,on,timers={retry:1200,silence:30000,lobby:600000},now=()=>Date.now(),random=Math.random}){
+export function createRoom({connect,code,host,me,catalog,resolveTeam,on,weather=()=>'clear',timers={retry:1200,silence:30000,lobby:600000},now=()=>Date.now(),random=Math.random}){
   const id=randomNonce().slice(0,12);let ch=null,peer=null,state='connecting',duel=null,n=0,startMsg=null,last=now(),tick=null,closed=false,wantAgain=false,theirAgain=false,peerTeam=null,peerName='',starting=0;
   const kicks=new Map();const kickOf=k=>{if(!kicks.has(k))kicks.set(k,{});return kicks.get(k)};
   const send=m=>{if(ch&&!closed)ch.send({v:PROTOCOL,f:id,...m})};
@@ -42,8 +43,8 @@ export function createRoom({connect,code,host,me,catalog,resolveTeam,on,timers={
   function close(sayBye=true){if(closed)return;if(sayBye)send({t:'bye'});closed=true;clearInterval(tick);try{ch&&ch.close()}catch(e){}ch=null}
   async function beginAsHost(){const mine=me();const theirHash=await resolveTeam(peerTeam);if(closed)return;if(!theirHash){send({t:'full',to:peer,why:'version'});peer=null;return}
     n++;kicks.clear();wantAgain=theirAgain=false;const salt=randomNonce();
-    startMsg={t:'start',to:peer,n,a:{team:mine.team,name:mine.name,hash:mine.hash},b:{team:peerTeam,name:peerName,hash:theirHash},first:random()<.5?'a':'b',salt};
-    send(startMsg);duel={n,mine:'a',salt};setState('play');on.start({a:startMsg.a,b:startMsg.b,first:startMsg.first,mine:'a',n})}
+    startMsg={t:'start',to:peer,n,a:{team:mine.team,name:mine.name,hash:mine.hash},b:{team:peerTeam,name:peerName,hash:theirHash},first:random()<.5?'a':'b',salt,w:String(weather()||'clear').slice(0,12)};
+    send(startMsg);duel={n,mine:'a',salt};setState('play');on.start({a:startMsg.a,b:startMsg.b,first:startMsg.first,mine:'a',n,w:startMsg.w})}
   async function onMessage(m){if(closed||!m||typeof m!=='object'||!m.f||m.f===id)return;
     if(m.v!==PROTOCOL){if(m.t==='hi'&&host)send({t:'full',to:m.f,why:'version'});return}
     if(m.t==='hi'&&host){if(peer&&m.f!==peer)return send({t:'full',to:m.f});last=now();
@@ -55,7 +56,7 @@ export function createRoom({connect,code,host,me,catalog,resolveTeam,on,timers={
       const mine=me();const [ha,hb]=await Promise.all([resolveTeam(m.a.team),resolveTeam(m.b.team)]);if(closed)return;
       if(!ha||!hb||ha!==m.a.hash||hb!==m.b.hash||m.b.team!==mine.team){starting=0;return fail(MSG.version)}
       peer=m.f;n=m.n;kicks.clear();wantAgain=theirAgain=false;duel={n,mine:'b',salt:String(m.salt)};peerName=String(m.a.name||'').slice(0,24);setState('play');
-      return on.start({a:m.a,b:m.b,first:m.first==='b'?'b':'a',mine:'b',n})}
+      return on.start({a:m.a,b:m.b,first:m.first==='b'?'b':'a',mine:'b',n,w:String(m.w||'clear').slice(0,12)})}
     if(m.f!==peer)return;last=now();
     if(m.t==='bye'){if(state==='over'){theirAgain=false;peer=host?null:peer;setState('alone');return}return fail(MSG.left)}
     if(m.t==='again'){if(duel)return;theirAgain=true;if(m.team)peerTeam=String(m.team);try{on.again&&on.again(true)}catch(e){}if(host&&wantAgain)beginAsHost();return}

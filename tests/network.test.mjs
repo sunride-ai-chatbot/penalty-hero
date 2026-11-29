@@ -4,10 +4,11 @@ import {createRoom,sha256,encodeChoice,validChoice,MSG,PROTOCOL} from '../src/ne
 import {memoryBus,newRoomCode,cleanCode,ROOM_ALPHABET,loadTransport} from '../src/net/transport.js';
 import {resolveKick,makeRng,RULES_VERSION} from '../src/core/rules.js';
 import {createDuel,turnOf,recordKick,scoreOf} from '../src/core/duel.js';
+import {weatherOf} from '../src/core/weather.js';
 const tick=(ms=5)=>new Promise(r=>setTimeout(r,ms));const until=async(f,what,ms=4000)=>{const t=Date.now();while(!f()){if(Date.now()-t>ms)throw new Error('timed out: '+what);await tick(3)}};
 const TEAMS={'e:psg':'hash-psg','il:mta':'hash-mta'};const timers={retry:25,silence:400,lobby:5000};
 function phone(bus,code,host,team,name,extra={}){const p={starts:[],fails:[],states:[],again:0,team};
-  p.room=createRoom({connect:bus.transport(),code,host,me:()=>({team:p.team,name,hash:TEAMS[p.team]}),catalog:extra.catalog||'cat1',resolveTeam:async id=>(extra.teams||TEAMS)[id]||null,timers,
+  p.room=createRoom({connect:bus.transport(),code,host,me:()=>({team:p.team,name,hash:TEAMS[p.team]}),catalog:extra.catalog||'cat1',resolveTeam:async id=>(extra.teams||TEAMS)[id]||null,timers,weather:extra.weather,
     on:{state:s=>p.states.push(s),start:s=>p.starts.push(s),fail:m=>p.fails.push(m),again:()=>p.again++}});return p}
 async function playDuel(H,G,{sk=80,gk=75}={}){const s=H.starts.at(-1);const dh=createDuel(s.first),dg=createDuel(s.first);const results=[];
   while(!dh.winner){const t=turnOf(dh),k=t.k;const hostKicks=t.side==='a';
@@ -79,3 +80,17 @@ test('no network service configured: unavailable, never a fake room',async()=>{
   const secret=await loadTransport('x',{fetchImpl:async()=>({ok:true,json:async()=>({transport:'supabase',url:'https://p.supabase.co',key:'eyJ-service_role-xxxxxxxxxxxxxxxxxxxxxxxx'})})});assert.equal(secret.available,false,'a service-role key is refused');
   const example=await loadTransport('x',{fetchImpl:async()=>({ok:true,json:async()=>({transport:'supabase',url:'https://YOUR-PROJECT.supabase.co',key:'YOUR-PUBLISHABLE-(anon)-KEY'})})});assert.equal(example.available,false);
   const ok=await loadTransport('x',{fetchImpl:async()=>({ok:true,json:async()=>({transport:'supabase',url:'https://abc.supabase.co',key:'sb_publishable_0123456789abcdefghij'})})});assert.equal(ok.available,true);assert.equal(ok.kind,'supabase');assert.equal(PROTOCOL,3);assert.ok(RULES_VERSION>=10)});
+
+test('the conditions on the pitch: the host chooses, the guest gets the same, and a kick resolves the same on both phones',async()=>{const bus=memoryBus();
+  const H=phone(bus,'ROOM24',true,'e:psg','דני',{weather:()=>'gale-r'}),G=phone(bus,'ROOM24',false,'il:mta','מאיה');await until(()=>H.starts.length&&G.starts.length,'start');
+  assert.equal(H.starts[0].w,'gale-r');assert.equal(G.starts[0].w,'gale-r','the guest plays in the host\'s weather');
+  const wx=weatherOf(G.starts[0].w,true);assert.equal(wx.drift,.6);const s=H.starts[0];const hostKicks=s.first==='a';
+  const [rh,rg]=await Promise.all([H.room.exchange(0,hostKicks?{x:2.2,y:.8,m:.74}:{d:{x:-2.4,y:1.2}},hostKicks),G.room.exchange(0,hostKicks?{d:{x:2.4,y:.5}}:{x:-2.2,y:1.4,m:.7},!hostKicks)]);
+  const run=(r,w)=>resolveKick({aim:{x:r.kick.x,y:r.kick.y},meter:r.kick.m,shotSkill:80,keeperSkill:75,dive:r.dive,rng:makeRng(r.seed),wx:w});
+  assert.deepEqual(run(rh,weatherOf(H.starts[0].w,true)),run(rg,wx),'the same weather and the same choices give the same kick');
+  assert.notEqual(run(rh,wx).x,run(rh,null).x,'and the weather did move the ball');
+  H.room.close();G.room.close()});
+
+test('with no host choice the weather is clear, and a strange value from the other phone is only clear',async()=>{const bus=memoryBus();
+  const H=phone(bus,'ROOM25',true,'e:psg','a'),G=phone(bus,'ROOM25',false,'il:mta','b');await until(()=>H.starts.length&&G.starts.length,'start');
+  assert.equal(H.starts[0].w,'clear');assert.equal(G.starts[0].w,'clear');assert.equal(weatherOf('<script>').id,'clear');assert.equal(weatherOf(undefined).drift,0);H.room.close();G.room.close()});

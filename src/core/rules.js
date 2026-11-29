@@ -3,7 +3,7 @@
 // and the picture only draws what this module decided.
 //
 // Goal coordinates: x metres from the middle of the goal, positive = right as the taker sees it; y metres above the grass.
-export const RULES_VERSION=12;
+export const RULES_VERSION=13;
 export const GOAL={halfWidth:3.66,height:2.44,spot:11};
 export const METER_CENTER=.73;
 export const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -28,8 +28,8 @@ export const meterPosition=(ms,speed=1)=>.08+.92*(1-Math.cos(Math.max(0,ms)*.003
  * The white window, from the same match-up and in every mode: wider for a better finisher and against a weaker keeper,
  * narrower for a weak finisher and against a strong keeper.
  */
-export function timingWindow(shotSkill,keeperSkill=70,pressure=0){const f=clamp((shotSkill-35)/59,0,1);
-  const width=clamp(.03+.09*f-(keeperSkill-70)*.0013,.02,.17);return {center:METER_CENTER,width,from:METER_CENTER-width/2,to:METER_CENTER+width/2,speed:meterSpeed(shotSkill,keeperSkill,pressure)}}
+export function timingWindow(shotSkill,keeperSkill=70,pressure=0,wx=null){const f=clamp((shotSkill-35)/59,0,1);
+  const width=clamp(.03+.09*f-(keeperSkill-70)*.0013,.02,.17)*(wx?.window??1);   /* rain narrows it (weather.js) */return {center:METER_CENTER,width,from:METER_CENTER-width/2,to:METER_CENTER+width/2,speed:meterSpeed(shotSkill,keeperSkill,pressure)}}
 export const powerOf=meter=>Math.round(clamp(meter*100,30,100));
 export const flightSeconds=power=>48/clamp(power,30,100);   // 30% ≈ 1.60 s, 100% ≈ 0.48 s
 /** How far the sight sways around the finger, in metres: little for a finisher, a lot for a defender or a keeper. */
@@ -77,12 +77,12 @@ export function keeperPlan({dive,x,y,power,keeperSkill,curl=0}){const p=clamp(po
  *   rng        seeded generator; two phones with the same seed get the same kick
  * Returns where the ball really goes and how it ends: how = 'goal' | 'save' | 'post' | 'off'.
  */
-export function resolveKick({aim,meter,shotSkill,keeperSkill,dive,rng,curl=0}){
+export function resolveKick({aim,meter,shotSkill,keeperSkill,dive,rng,curl=0,wx=null}){
   curl=curl>0?1:curl<0?-1:0;
-  const win=timingWindow(shotSkill,keeperSkill),sway=swayOf(shotSkill)*(curl?1.22:1),power=powerOf(meter);   // a bending ball is harder to place
+  const win=timingWindow(shotSkill,keeperSkill,0,wx),sway=swayOf(shotSkill)*(curl?1.22:1)*(wx?.sway??1),power=powerOf(meter),drift=wx?.drift||0;   // a bending ball is harder to place; mist shakes the aim; wind carries the ball
   const error=Math.max(0,Math.abs(meter-win.center)-win.width/2);     // 0 inside the white window, grows steadily outside
   const wild=Math.min(1.8,error*9);                                    // mistimed: the further from the window, the wilder
-  let x=aim.x+gauss(rng)*(sway*.30+wild);
+  let x=aim.x+gauss(rng)*(sway*.30+wild)+drift;
   let y=aim.y+gauss(rng)*(sway*.24+wild*.62)+(meter>win.to?Math.min(1.5,error*6):0);   // over-hit balls rise
   x=+clamp(x,-6,6).toFixed(2);y=+clamp(y,.11,4).toFixed(2);
   const base={x,y,power,curl,flight:+flightSeconds(power).toFixed(3),timing:{error:+error.toFixed(4),inWindow:error===0}};
@@ -102,11 +102,12 @@ export function resolveKick({aim,meter,shotSkill,keeperSkill,dive,rng,curl=0}){
 
 /* ---- the computer ---- */
 /** The computer's kick: an area by lot (corners more often for a better finisher), a spot in it, a release near the window. */
-export function aiKick(shotSkill,rng){const q=clamp((shotSkill-50)/45,0,1);
+export function aiKick(shotSkill,rng,wx=null){const q=clamp((shotSkill-50)/45,0,1);
   const w=[['UL',.10+.09*q],['UR',.10+.09*q],['L',.11],['R',.11],['DL',.19],['DR',.19],['U',.04],['C',.04],['D',.08-.04*q]];
   let r=rng()*w.reduce((t,e)=>t+e[1],0),zone='DL';for(const [k,v] of w){r-=v;if(r<=0){zone=k;break}}
   const c=ZONE[zone];const wide=dirCol(zone)*(.25+.35*q);          // good finishers go nearer the post
-  return {zone,aim:{x:+(c[0]+wide+gauss(rng)*(.34-.14*q)).toFixed(2),y:+clamp(c[1]+gauss(rng)*(.24-.08*q),.2,2.5).toFixed(2)},meter:+clamp(METER_CENTER+gauss(rng)*(.075-.045*q),.3,1).toFixed(3),curl:rng()<.10+.10*q?(rng()<.5?-1:1):0}}
+  const lean=-(wx?.drift||0)*.85;                                  // and a player aims into the wind, not all the way
+  return {zone,aim:{x:+(c[0]+wide+lean+gauss(rng)*(.34-.14*q)).toFixed(2),y:+clamp(c[1]+gauss(rng)*(.24-.08*q),.2,2.5).toFixed(2)},meter:+clamp(METER_CENTER+gauss(rng)*(.075-.045*q),.3,1).toFixed(3),curl:rng()<.10+.10*q?(rng()<.5?-1:1):0}}
 /** The computer's dive, chosen before the kick: it cannot see the ball. A point on the goal, like the one a person drags the ring to. */
 export function aiDive(keeperSkill,rng){const r=rng(),col=r<.41?'L':r<.82?'R':'';const h=rng();const row=col?(h<.42?'D':h<.78?'':'U'):(h<.2?'U':h<.4?'D':'');const z=ZONE[(row+col)||'C'];
   return {x:+clamp(z[0]*.97+gauss(rng)*.28,-3.2,3.2).toFixed(2),y:+clamp(z[1]+gauss(rng)*.2,.3,2.2).toFixed(2)}}

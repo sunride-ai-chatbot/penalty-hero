@@ -284,3 +284,25 @@ button{-webkit-tap-highlight-color:transparent}
 .res-medal .mtx small.new{margin:0 0 1px;font-size:11.5px;letter-spacing:.06em;color:#8fd3ff}
 .res-medal .mtx strong{font-size:clamp(15px,4.2vw,17px)}
 .res-more{margin:2px 0 0;text-align:center;color:#c9d3ea;font-size:14px;font-weight:700}
+
+/* ================= WEATHER ON THE PITCH (2.18.0): a pill with the words, fog, streaks of wind, and a dot where the wind takes the ball ================= */
+.ar-wx{position:absolute;z-index:11;left:50%;top:6px;translate:-50% 0;max-width:92%;padding:4px 13px;border-radius:999px;background:rgba(6,10,18,.78);border:1px solid rgba(160,205,255,.45);color:#dcecff;font-size:13px;font-weight:800;white-space:nowrap;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.5);animation:wxIn .5s ease-out both}
+.ar-wx[data-id=rain]{border-color:rgba(120,170,235,.6)}.ar-wx[data-id=mist]{border-color:rgba(205,220,235,.65)}.ar-wx[data-id^=wind],.ar-wx[data-id^=gale]{border-color:rgba(126,242,174,.6);color:#d9ffe9}
+@keyframes wxIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.ar-fog{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse 70% 46% at 50% 34%,rgba(214,226,238,0) 30%,rgba(214,226,238,.34) 100%),linear-gradient(180deg,rgba(214,226,238,.22),rgba(214,226,238,0) 55%);animation:fogDrift 9s ease-in-out infinite alternate}
+@keyframes fogDrift{from{opacity:.75}to{opacity:1}}
+.ar-wind{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.ar-wind i{position:absolute;left:-30%;width:34%;height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));opacity:.7;animation:windR 2.6s linear infinite}
+.ar-wind.l i{animation-name:windL;left:auto;right:-30%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0))}
+.ar-wind.strong i{animation-duration:1.5s;height:3px;opacity:.85}
+.ar-wind i:nth-child(1){top:18%;animation-delay:0s}.ar-wind i:nth-child(2){top:31%;animation-delay:-.9s;width:26%}.ar-wind i:nth-child(3){top:46%;animation-delay:-1.7s}.ar-wind i:nth-child(4){top:60%;animation-delay:-.4s;width:22%}.ar-wind i:nth-child(5){top:74%;animation-delay:-2.1s;width:30%}
+@keyframes windR{from{transform:translateX(0)}to{transform:translateX(420%)}}
+@keyframes windL{from{transform:translateX(0)}to{transform:translateX(-420%)}}
+.ar-wdot{position:absolute;z-index:8;left:0;top:0;width:0;height:0;pointer-events:none;will-change:transform}
+.ar-wdot b{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#2ee07a;box-shadow:0 0 0 2px rgba(0,0,0,.6),0 0 10px 2px rgba(46,224,122,.75)}
+.ar-wdot[hidden],.ar-fog[hidden],.ar-wind[hidden],.ar-wx[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.ar-wx{animation:none}.ar-fog{animation:none}.ar-wind i{animation:none;left:20%;opacity:.35}.ar-wind.l i{right:20%;left:auto}}
+.wx-today{margin:10px 0 2px;padding:9px 12px;border-radius:14px;background:rgba(10,18,30,.7);border:1px solid rgba(126,242,174,.45);display:grid;gap:2px;text-align:center}
+.wx-today small{font-size:12px;letter-spacing:.12em;color:#7df2ae;font-weight:800}.wx-today strong{font-size:16px;color:#e9fff3}
+.wx-today[data-id=rain]{border-color:rgba(120,170,235,.6)}.wx-today[data-id=rain] small{color:#9cc4ff}.wx-today[data-id=mist]{border-color:rgba(205,220,235,.65)}.wx-today[data-id=mist] small{color:#dbe8f5}
+.cab-item em.fx{font-style:normal;font-size:clamp(11px,3.1vw,12.5px);font-weight:700;line-height:1.2;color:#9fd4ff;text-align:center}

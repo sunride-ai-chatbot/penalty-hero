@@ -3,6 +3,7 @@
 import {esc} from './crest.js';
 import {newRoomCode} from '../net/transport.js';
 import {createRoom,MSG} from '../net/protocol.js';
+import {weatherOf} from '../core/weather.js';
 import {createCupNet,CUP_MSG} from '../net/cup.js';
 import {kingApi,rowFor,rankKing,MIN_KICKS} from '../net/king.js';
 import {cleanAvatar,nextFor,standings,allMatches,matchView,champion,outOf,roundName,roundsOf,matchCode,nextSlot,publicCupId,slotsOf,MAX_PLAYERS} from '../core/cup.js';
@@ -21,7 +22,7 @@ async function photoToAvatar(file){const url=URL.createObjectURL(file);try{const
 const pct=(g,k)=>k?Math.round(g/k*100)+'%':'—';
 
 export function cupFeature(C){
-  const {cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub}=C;
+  const {cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,hostWeather=()=>'clear',setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub}=C;
   S.avatar=cleanAvatar(store.get('avatar',''));
   const X={net:null,room:null,R:null,matchKey:'',startT:0,waitT:0,done:false,submitted:false};
   if(new URLSearchParams(location.search).has('debug'))window.__cup=X;
@@ -129,16 +130,16 @@ export function cupFeature(C){
       el.querySelector('#back').onclick=()=>{closeMatch();X.startAt=Infinity;bracket()};el.querySelector('#retry')?.addEventListener('click',()=>startMatch(v))});
     waiting(host?'ממתין שהיריב יצטרף…':'מתחבר ליריב…');
     X.waitT=setTimeout(()=>{if(!started&&screen()==='cupwait'){claim();closeMatch();toast('היריב לא הגיע. עלית בויתור',3500);bracket()}},host?62000:90000);
-    X.room=createRoom({connect:S.transport.connect,code:matchCode(n.cupId,v.r,v.m),host,me:()=>({team:my.id,name:nameOrDefault(),hash:my.hash}),catalog:getCatalog().version+'/'+RULES_VERSION,timers:{retry:1200,silence:30000,lobby:60000},
+    X.room=createRoom({connect:S.transport.connect,code:matchCode(n.cupId,v.r,v.m),host,me:()=>({team:my.id,name:nameOrDefault(),hash:my.hash}),catalog:getCatalog().version+'/'+RULES_VERSION,weather:hostWeather,timers:{retry:1200,silence:30000,lobby:60000},
       resolveTeam:async id=>{const c=clubOf(id);if(!c)return null;try{await loadSquad(c.id);return c.hash}catch(e){return null}},
       on:{state:()=>{},again:()=>{},
         fail:message=>{if(started){if(n.cup?.results[v.r+':'+v.m]?.kind==='played')return;   // the shoot-out is settled: the other phone leaving now is not a walkover
           if(message===MSG.left||message===MSG.silent)claim();if(R.fail)R.fail(message);return}
           if(message===MSG.nobody){claim();closeMatch();toast('היריב לא הגיע. עלית בויתור',3500);return bracket()}
           clearTimeout(X.waitT);if(screen()==='cupwait')waiting('',message)},
-        start:async({a,b,first,mine:side})=>{const room=X.room;started=true;clearTimeout(X.waitT);try{const [ca,cb]=[clubOf(a.team),clubOf(b.team)];const [sa,sb]=await Promise.all([loadSquad(ca.id),loadSquad(cb.id)]);if(X.room!==room)return;
+        start:async({a,b,first,mine:side,w})=>{const room=X.room;started=true;clearTimeout(X.waitT);try{const [ca,cb]=[clubOf(a.team),clubOf(b.team)];const [sa,sb]=await Promise.all([loadSquad(ca.id),loadSquad(cb.id)]);if(X.room!==room)return;
             const A=buildSide(ca,sa,{participant:cleanName(a.name)||'שחקן'}),B=buildSide(cb,sb,{twin:cb.id===ca.id,participant:cleanName(b.name)||'שחקן'});
-            game({sides:{a:A,b:B},me:side,first,net:room,R,exit:()=>{closeMatch();bracket()},custom:{end:res=>matchEnd(v,res,side)}})}catch(e){console.error(e);closeMatch();started=false;waiting('',MSG.version)}}}})}
+            game({sides:{a:A,b:B},me:side,first,net:room,R,wx:weatherOf(w,true),exit:()=>{closeMatch();bracket()},custom:{end:res=>matchEnd(v,res,side)}})}catch(e){console.error(e);closeMatch();started=false;waiting('',MSG.version)}}}})}
   /* both phones report the same result; the bracket takes whichever arrives first */
   function matchEnd(v,res,side){const n=X.net,cup=n.cup,k=res.duel.kicks,sum=a=>a.reduce((t,x)=>t+x,0);
     const ga=sum(k.a),gb=sum(k.b),ka=k.a.length,kb=k.b.length,aGoals=v.side==='a'?ga:gb,bGoals=v.side==='a'?gb:ga,aK=v.side==='a'?ka:kb,bK=v.side==='a'?kb:ka;

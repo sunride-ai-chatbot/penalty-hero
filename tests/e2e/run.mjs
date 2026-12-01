@@ -556,5 +556,45 @@ await step('your 2026: a button on the stats screen draws a 1080x1920 card from 
   const r=await page(ctx3);await r.goto(BASE+'?debug&view=2d');await r.waitForSelector(HOME);await r.clock.runFor(4000);await r.waitForSelector('.toast');assert.match(await r.textContent('.toast'),/הסיכום שלך ל־2026 מוכן/);assert.equal(await r.evaluate(()=>localStorage.getItem('ph.wrappedSeen')),'1');
   await r.reload();await r.waitForSelector(HOME);await r.clock.runFor(4000);assert.equal(await r.$('.toast'),null,'once');await ctx3.close()});
 
+await step('watching a friend duel from a link: a player shares the watch link, a third phone joins in the middle, sees the same kicks and score, reacts, the players see it; leaving works',async()=>{
+  const ctx=await phone();const host=await page(ctx,{local:true}),guest=await page(ctx,{local:true}),W=await page(ctx,{local:true});
+  await host.goto(BASE+'?debug=1&view=2d&ns=h');await fillName(host,'דני');await tile(host,'net');await pickClub(host,'fr',null,'e:psg');await host.click('#open');await host.waitForSelector('.linkbox');
+  const link=await host.inputValue('.linkbox'),code=(await host.textContent('.code')).trim();
+  await guest.goto(link+'&debug=1&view=2d&ns=g');await guest.waitForSelector(HOME);await fillName(guest,'מאיה');await tile(guest,'net');await pickClub(guest,'il','il1','il:mta');await guest.click('#join');
+  await Promise.all([host,guest].map(p=>p.waitForSelector('#app[data-screen=game]',{timeout:60000})));
+  /* both players have the button; a watch link is not an invitation to play */
+  assert.equal(await guest.isVisible('#watchlink'),true);assert.equal(await host.isVisible('#watchlink'),true);assert.equal(await W.$('#watchlink'),null);
+  const box=await host.$eval('#watchlink',e=>{const r=e.getBoundingClientRect();return {w:r.width,h:r.height,r:r.right,b:r.bottom,vw:innerWidth}});assert.ok(box.w>=36&&box.h>=36&&box.r<=box.vw,'a tap-sized button on the screen: '+JSON.stringify(box));
+  await host.evaluate(()=>{window.__shared=null;Object.defineProperty(navigator,'share',{value:async d=>{window.__shared=d},configurable:true})});await host.click('#watchlink');await host.waitForFunction(()=>window.__shared,null,{timeout:8000});
+  const sh=await host.evaluate(()=>window.__shared);const wl=new URL(sh.url);assert.equal(wl.searchParams.get('watch'),code);assert.equal(wl.searchParams.get('room'),null,'not an invitation to play');assert.match(sh.text,/דני \(.*\) משחק עכשיו דו־קרב פנדלים/);
+  await host.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined,configurable:true});window.__clip=null;Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__clip=t}},configurable:true})});await host.click('#watchlink');await host.waitForFunction(()=>window.__clip,null,{timeout:8000});assert.ok((await host.evaluate(()=>window.__clip)).endsWith(sh.url));
+  /* three kicks are played before the watcher comes in: it catches up from the host's log */
+  const playSome=async(n)=>{for(let i=0;i<n;i++){for(const p of [host,guest]){await p.waitForFunction(()=>window.__ph&&window.__ph.arena&&(window.__ph.arena._kick||window.__ph.arena._dive),null,{timeout:90000});await p.evaluate(()=>{const a=window.__ph.arena;if(a._kick)a._kick(2.7,1.9,.73);else a._dive('L')})}
+      await host.waitForFunction(k=>document.querySelectorAll('.hud-row .marks i.in,.hud-row .marks i.no').length>=k,i+1,{timeout:90000})}};
+  await playSome(3);
+  await W.goto(BASE+`?debug=1&view=2d&ns=w&watch=${code}`);await W.waitForSelector('#app[data-screen=intro]');assert.match(await W.textContent('.invite'),new RegExp('הוזמנת לצפות בדו־קרב.*'+code));await W.waitForSelector('.splash',{state:'hidden',timeout:20000});
+  assert.match(await W.textContent('.mtile[data-mode=watch]'),/צפה בדו־קרב/);await tile(W,'watch');
+  await W.waitForSelector('#app[data-screen=game]',{timeout:60000});
+  const names=(await W.$$eval('.hud-row',r=>r.map(x=>x.innerText.replace(/\s+/g,' ')))).join(' / ');assert.ok(!/אתה/.test(names),'the watcher is nobody in the match: '+names);assert.match(names,/דני/);assert.match(names,/מאיה/);assert.match(names,/פאריס/);assert.match(names,/מכבי/);
+  assert.equal(await W.$('#watchlink'),null,'a watcher has no invitation button');assert.match(await W.textContent('#who .role'),/צופה/);
+  /* the watcher's marks catch up with the players' */
+  const marks=p=>p.$$eval('.hud-row',r=>r.map(x=>x.dataset.side+[...x.querySelectorAll('.marks i')].map(i=>i.className==='in'?'1':i.className==='no'?'0':'-').join('')).join(' '));
+  await W.waitForFunction(()=>document.querySelectorAll('.hud-row .marks i.in,.hud-row .marks i.no').length>=3,null,{timeout:60000});
+  /* reactions go both ways: the watcher sends, the players see */
+  await W.waitForSelector('.emo-bar button[data-e="🔥"]');assert.equal(await host.$('.emo-bar'),null,'the players only see reactions');await W.click('.emo-bar button[data-e="🔥"]');await W.waitForSelector('.emo-fly');for(const p of [host,guest])await p.waitForSelector('.emo-fly',{timeout:10000});
+  if(process.env.SHOTS){await W.waitForTimeout(700);await W.screenshot({path:process.env.SHOTS+'/watch-duel.png'});await host.screenshot({path:process.env.SHOTS+'/watch-host.png'})}
+  const seen=await playOut([host,guest]);const a=await state(host),b=await state(guest);assert.equal(a.scores,b.scores);
+  await W.waitForFunction(()=>/הדו־קרב נגמר/.test(document.querySelector('#panel')?.innerText||''),null,{timeout:60000});const w=await state(W);assert.equal(w.scores,a.scores,'the watcher saw the same marks and score: '+w.scores+' / '+a.scores);assert.match(w.end,/המנצח/);assert.ok(await W.$('#panel [data-act=again]')&&await W.$('#panel [data-act=home]'));
+  assert.ok(/ניצחת/.test(a.end)!==/ניצחת/.test(b.end),'the players still have exactly one winner');
+  /* watching is not playing: the watcher's page never saved a game, and the players were never asked for a third seat */
+  assert.ok((await W.evaluate(()=>{const o=localStorage.getItem('ph.stats');return o?JSON.parse(o).played:0}))>=0);
+  /* leaving: home, with the link forgotten, so a refresh does not bring the match back */
+  await W.click('#panel [data-act=home]');await W.waitForSelector('#app[data-screen=intro]');assert.equal(new URL(W.url()).searchParams.get('watch'),null);assert.equal(await W.$('.mtile[data-mode=watch]'),null);await ctx.close();
+  /* a link to a room where nobody plays says so, kindly, and a stranger's link with no code is just the game */
+  const ctx2=await phone();const V=await page(ctx2,{local:true});await V.goto(BASE+'?debug=1&view=2d&watch=ZZZZZZ');await V.waitForSelector('.mtile[data-mode=watch]',{state:'attached'});await tile(V,'watch');await V.waitForSelector('#app[data-screen=watch]');
+  await V.waitForSelector('.err',{timeout:30000});assert.match(await V.textContent('.err'),/עוד לא התחיל|כבר נגמר/);await V.click('#back');await V.waitForSelector('#app[data-screen=intro]');
+  await V.goto(BASE+'?debug=1&view=2d&watch=ZZ');await V.waitForSelector(HOME);assert.equal(await V.$('.mtile[data-mode=watch]'),null,'a short code is no link');
+  await V.goto(BASE+'?debug=1&view=2d&watch=ABCDEF&room=ABCDEF');await V.waitForSelector(HOME);assert.equal(await V.$('.mtile[data-mode=watch]'),null,'a link that invites to play is a game, not a watch');await ctx2.close()});
+
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);

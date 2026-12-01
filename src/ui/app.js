@@ -33,6 +33,8 @@ import {wrap,wrapLobby,resumable,offerResume} from './net-resume.js';
 import {trainFeature} from './train-ui.js';
 import {wrappedFeature} from './wrapped-ui.js';
 import {hintDue} from '../core/wrapped.js';
+import {watchFeature} from './watch-ui.js';
+import {watchLinkOf,watchCodeOf,watchText} from '../core/watch-link.js';
 
 const ASSET=p=>new URL('../../assets/'+p,import.meta.url).href;
 const store={get(k,d=''){try{return localStorage.getItem('ph.'+k)??d}catch(e){return d}},set(k,v){try{if(v===null)localStorage.removeItem('ph.'+k);else localStorage.setItem('ph.'+k,v)}catch(e){}if(store.on)store.on(k)},on:null};
@@ -40,7 +42,7 @@ export const cleanName=s=>String(s||'').replace(/[\u0000-\u001f<>]/g,'').replace
 
 export function startApp(root,{audio,haptics=null}){
   const params=new URLSearchParams(location.search),debug=params.has('debug'),force2d=params.get('view')==='2d';if(debug)window.__audio=audio;
-  const S={name:cleanName(store.get('name')),nameChosen:!!cleanName(store.get('name')),mode:null,my:store.get('club')||null,opp:null,invite:cleanCode(params.get('room')||params.get('pen')),room:null,transport:null,busy:null};
+  const S={name:cleanName(store.get('name')),nameChosen:!!cleanName(store.get('name')),mode:null,my:store.get('club')||null,opp:null,invite:cleanCode(params.get('room')||params.get('pen')),watchInvite:watchCodeOf(location.search),room:null,transport:null,busy:null};
   const NS=debug?(params.get('ns')||''):'',SK=k=>k+(NS?'.'+NS:'');   /* the saved room and duel: a test page may have a namespace, two phones never do */
   let leave=null,screen='';   // leave(): cleanup of the screen on show
   S.stats=parseStats(store.get('stats'));const saveStats=()=>store.set('stats',JSON.stringify(S.stats));
@@ -55,6 +57,14 @@ export function startApp(root,{audio,haptics=null}){
   const inviter=()=>{const c=clubById(S.my);return c?`${nameOrDefault()} (${c.name})`:nameOrDefault()};
   const setName=v=>{S.name=cleanName(v);store.set('name',S.name)};
   const setInvite=code=>{S.invite=cleanCode(code);const u=new URL(location.href);u.searchParams.delete('pen');if(S.invite)u.searchParams.set('room',S.invite);else u.searchParams.delete('room');try{history.replaceState(history.state,'',u)}catch(e){}};
+  const watchLink=code=>watchLinkOf(location.href,code);
+  /** a watcher who leaves does not come back to the same link by a refresh */
+  const forgetLink=()=>{S.watchInvite='';const u=new URL(location.href);u.searchParams.delete('watch');try{history.replaceState(null,'',u.href)}catch(e){}};
+  const getTransport=async()=>{if(!S.transport)S.transport=await loadTransport(new URL('../../config/network.json',import.meta.url),{allowLocal:true});return S.transport};
+  /** the link for watchers, from the duel's own screen: the share sheet, or copied */
+  async function shareWatch(code){const link=watchLink(code),data={title:'Penalty Hero',text:watchText(inviter()),url:link};
+    try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e&&e.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(`${data.text} ${link}`);toast('הקישור לצופים הועתק')}catch(e){toast('לא הצלחנו להעתיק את הקישור')}}
   const inviteLink=code=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('room',code);return u.href};
   function show(name,html,setup){try{leave&&leave()}catch(e){console.error(e)}leave=null;screen=name;root.dataset.screen=name;if(name==='game')audio.musicOff();else audio.musicOn();   /* menus have the music; the penalty scene has the stadium and the commentator */root.innerHTML=html;root.scrollTop=0;leave=setup?setup(root)||null:null}
   const $=s=>root.querySelector(s);
@@ -95,15 +105,16 @@ export function startApp(root,{audio,haptics=null}){
   const netResume=()=>{const rs=resumable(store.get(SK('netSession'),null),store.get(SK('netLobby'),null),Date.now(),netCtx());return rs&&(rs.kind==='lobby'||clubById(rs.team))?rs:null};
   function intro(){S.mode=null;const rs=netResume();
     /* the invitation decides what the front card is; "against the computer" and "online" are cards of the ring like all the others */
-    const primary=S.cupInvite?'cupjoin':S.invite?'net':'cpu';
+    const primary=S.cupInvite?'cupjoin':S.invite?'net':S.watchInvite?'watch':'cpu';
     const st=tileState();
     if(S.cupInvite)st.extra=[{mode:'cupjoin',img:'cup',he:'הצטרף לליגה',en:'JOIN THE LEAGUE'}];
+    if(S.watchInvite&&!S.cupInvite&&!S.invite)st.extra=[{mode:'watch',img:'net',he:'צפה בדו־קרב',en:'WATCH THE DUEL'}];
     if(S.invite)st.rename={net:{he:'הצטרף לדו־קרב',en:'JOIN THE DUEL'}};
     /* where the ring starts: the invitation, then a prize that is waiting, then where it was left */
-    const startMode=S.cupInvite||S.invite?primary:cab.pending().length?'cabinet':(store.get('homeTile',null)||'cpu');
+    const startMode=S.cupInvite||S.invite||S.watchInvite?primary:cab.pending().length?'cabinet':(store.get('homeTile',null)||'cpu');
     show('intro',`<video class="intro-video" muted loop playsinline webkit-playsinline autoplay preload="auto" poster="${ASSET('cinematic-stadium.webp')}" src="${ASSET('penalty-intro.mp4')}"></video><div class="intro-shade"></div>
       <div class="intro-body"><img class="intro-logo" src="${ASSET('penalty-crest.webp')}" width="640" height="648" alt="Penalty Hero"><h1 class="sr">Penalty Hero</h1>
-      <div class="dock">${S.cupInvite?`<p class="invite">הוזמנת לליגת חברים · מתחילים ב־<bdi>${cup.hhmm(S.cupInvite.at)}</bdi></p>`:S.invite&&!(rs&&rs.code===S.invite)?`<p class="invite">הוזמנת לדו־קרב · חדר <bdi dir="ltr">${S.invite}</bdi></p>`:''}
+      <div class="dock">${S.cupInvite?`<p class="invite">הוזמנת לליגת חברים · מתחילים ב־<bdi>${cup.hhmm(S.cupInvite.at)}</bdi></p>`:S.invite&&!(rs&&rs.code===S.invite)?`<p class="invite">הוזמנת לדו־קרב · חדר <bdi dir="ltr">${S.invite}</bdi></p>`:S.watchInvite&&!S.invite?`<p class="invite">הוזמנת לצפות בדו־קרב · חדר <bdi dir="ltr">${S.watchInvite}</bdi></p>`:''}
         <div class="ring" role="group" aria-label="מצבי משחק">${tilesHtml(ASSET,st)}</div>
         ${S.nameChosen&&S.name?'':`<form class="profile" autocomplete="off"><span class="pf-user" aria-hidden="true">${ic('user',{size:30})}</span><label class="sr" for="playerName">שם השחקן</label><input id="playerName" name="nickname" type="text" dir="auto" maxlength="24" placeholder="איך קוראים לך?" value="${esc(S.name)}" enterkeyhint="done" autocapitalize="words" spellcheck="false"></form>`}</div></div>`,
     el=>{const v=el.querySelector('video'),play=()=>{const p=v.play();p&&p.catch&&p.catch(()=>{})};play();const vis=()=>{document.hidden?v.pause():play()};document.addEventListener('visibilitychange',vis);el.addEventListener('pointerdown',play,{passive:true});
@@ -111,7 +122,7 @@ export function startApp(root,{audio,haptics=null}){
       const born=dayKey(),midnight=()=>{if(!document.hidden&&screen==='intro'&&dayKey()!==born)intro()};document.addEventListener('visibilitychange',midnight);   /* a new day: the daily tiles open again */
       const choose=mode=>{if(input)setName(input.value);if((mode==='cup'||mode==='cupjoin')&&!S.name){toast('כתוב את שמך כדי להצטרף לליגה');input&&input.focus();return}
         if(mode==='daily'&&dailyDone(S.stats,dayKey()))return toast('האתגר היומי הושלם. חוזרים מחר');
-        if(S.name&&['cpu','net','cup','cupjoin','daily','prac','surv','tour','king'].includes(mode))S.nameChosen=true;S.mode=mode;if(mode==='stats')return statsScreen();if(mode==='cabinet')return cab.screen();if(mode==='settings')return settings.screen();if(mode==='king')return cup.kingScreen(intro);if(mode==='cup')return cup.home();if(mode==='cupjoin')return cup.register(S.cupInvite);if(mode==='daily')return daily();if(mode==='prac')return train.hub();pickMine()};
+        if(S.name&&['cpu','net','cup','cupjoin','daily','prac','surv','tour','king'].includes(mode))S.nameChosen=true;S.mode=mode;if(mode==='watch')return watch.start(S.watchInvite);if(mode==='stats')return statsScreen();if(mode==='cabinet')return cab.screen();if(mode==='settings')return settings.screen();if(mode==='king')return cup.kingScreen(intro);if(mode==='cup')return cup.home();if(mode==='cupjoin')return cup.register(S.cupInvite);if(mode==='daily')return daily();if(mode==='prac')return train.hub();pickMine()};
       el.querySelector('form.profile')?.addEventListener('submit',e=>{e.preventDefault();choose(primary)});   /* the keyboard's "done" starts the main action */
       let first=true;const ring=mountRing(el.querySelector('.ring'),{start:startMode,onOpen:choose,onTurn:m=>{if(first){first=false;return}store.set('homeTile',m)},reduced:!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)});
       if(debug)window.__ring=ring;
@@ -188,13 +199,13 @@ export function startApp(root,{audio,haptics=null}){
           try{await navigator.clipboard.writeText(`${data.text} ${link}`);toast('ההזמנה הועתקה')}catch(e){el.querySelector('.linkbox').select();toast('סמנו והעתיקו את הקישור')}})})};
     S.room=createRoom({connect:S.transport.connect,code,host,resume,me:mine,catalog:getCatalog().version+'/'+RULES_VERSION,weather:()=>lookWx().id,
       resolveTeam:async id=>{const c=clubById(id);if(!c)return null;try{await loadSquad(c.id);return c.hash}catch(e){return null}},
-      on:{save:s=>store.set(SK('netSession'),s?wrap(s,netCtx()):null),peer:s=>toast(s==='away'?'החבר יצא לרגע. מחכים לו…':'החבר חזר',s==='away'?4200:1800),
+      on:{emoji:e=>R.emo?.show?.(e),save:s=>store.set(SK('netSession'),s?wrap(s,netCtx()):null),peer:s=>toast(s==='away'?'החבר יצא לרגע. מחכים לו…':'החבר חזר',s==='away'?4200:1800),
         state:s=>{if(host&&s==='open')store.set(SK('netLobby'),wrapLobby(code));else if(s==='play')store.set(SK('netLobby'),null);if(s==='alone'&&R.ended)R.ended.alone();else if(s!=='play'&&s!=='over')paint(s)},
         fail:message=>{store.set(SK('netLobby'),null);const was=S.room;S.room=null;if(R.fail)return R.fail(message);if(was)lobby(message)},
         again:()=>{R.ended&&R.ended.peerWants()},
         start:async({a,b,first,mine:side,w})=>{const room=S.room;try{const [ca,cb]=[clubById(a.team),clubById(b.team)];const [sa,sb]=await Promise.all([loadSquad(ca.id),loadSquad(cb.id)]);if(S.room!==room)return;
             const A=buildSide(ca,sa,{participant:cleanName(a.name)||'שחקן'}),B=buildSide(cb,sb,{twin:cb.id===ca.id,participant:cleanName(b.name)||'שחקן'});
-            game({sides:{a:A,b:B},me:side,first,net:room,R,wx:weatherOf(w,true),exit:()=>{closeRoom();setInvite('');intro()}})}catch(e){console.error(e);closeRoom();lobby(MSG.version)}}}});
+            game({sides:{a:A,b:B},me:side,first,net:room,R,wx:weatherOf(w,true),inviteWatch:true,emo:(R.emo={show:null,send:null}),exit:()=>{closeRoom();setInvite('');intro()}})}catch(e){console.error(e);closeRoom();lobby(MSG.version)}}}});
     paint('connecting')}
 
 
@@ -282,9 +293,9 @@ export function startApp(root,{audio,haptics=null}){
           return {good:true,title:`עברת! ${res.goals} מתוך ${DAILY_KICKS}`,lines:[row,`האתגר היומי הושלם · ימים ברצף: ${S.stats.daily.streak}`],buttons:[['share','שתף את התוצאה',async()=>{const text=`Penalty Hero · אתגר יומי ${key} · ${dailyWeather(key).name}\n${row} ${res.goals}/${DAILY_KICKS}`;try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('הועתק')}}catch(e){}},'alt',true],['home','יציאה',intro,'ghost']]}}}})}})}
 
   /* ---------- 8: the duel ---------- */
-  function game({sides,me,first,net=null,R=null,again=null,exit,runner=null,custom=null,wx,emo=null,watch=false}){const other=me==='a'?'b':'a';const W=wx===undefined?lookWx():wx;let arena=null,ac=new AbortController(),over=false;
+  function game({sides,me,first,net=null,R=null,again=null,exit,runner=null,custom=null,wx,emo=null,watch=false,inviteWatch=false}){const other=me==='a'?'b':'a';const W=wx===undefined?lookWx():wx;let arena=null,ac=new AbortController(),over=false;
     const row=k=>`<div class="hud-row" data-side="${k}">${crestOf(sides[k].club)}<div class="hud-names"><strong>${esc(sides[k].club.short||sides[k].club.name)}</strong><small>${esc(sides[k].participant)}${k===me&&!watch?' · אתה':''}</small></div><span class="marks" aria-hidden="true"></span><b class="score">0</b></div>`;
-    show('game',`<div class="hud"><div class="hud-side"><button type="button" class="icon" id="quit" aria-label="יציאה מהדו־קרב">${ic('close',{size:20})}</button><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${muteIcon()}</button></div><div class="hud-rows">${row(me)}${row(other)}</div></div>
+    show('game',`<div class="hud"><div class="hud-side${inviteWatch&&net?.code?' three':''}"><button type="button" class="icon" id="quit" aria-label="יציאה מהדו־קרב">${ic('close',{size:20})}</button><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${muteIcon()}</button>${inviteWatch&&net?.code?`<button type="button" class="icon" id="watchlink" aria-label="הזמן צופים לדו־קרב">${ic('share',{size:20})}</button>`:''}</div><div class="hud-rows">${row(me)}${row(other)}</div></div>
       <div class="arena" id="arena"></div><div class="who" id="who" aria-live="polite"></div><div class="panel" id="panel" hidden></div>`,el=>{
       const release=keepAwake();const guard=e=>{if(net&&!over){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);
       arena=createArena(el.querySelector('#arena'),{debug,audio,force2d,fx,look:()=>cab.look(),quality:()=>({level:qualityLevel(S.set.quality,S.qAuto),auto:S.set.quality==='auto'&&(!debug||params.has('adapt'))}),onQuality:l=>{S.qAuto=Math.max(S.qAuto,l);store.set('qAuto',String(S.qAuto))}});if(debug)window.__ph={arena,sides,me,net};audio.bedOn();
@@ -303,6 +314,7 @@ export function startApp(root,{audio,haptics=null}){
           oth.querySelector('.marks').innerHTML='';oth.querySelector('.hud-names small').textContent=total?(label||'אתגר יומי'):'שיא אישי';oth.querySelector('.score').textContent=cap??(total?total:best||0)},
         marks(duel){const sc=scoreOf(duel);for(const r of el.querySelectorAll('.hud-row')){const k=r.dataset.side;r.querySelector('.score').textContent=sc[k];r.querySelector('.marks').innerHTML=marksOf(duel,k).map(v=>`<i class="${v===1?'in':v===0?'no':''}"></i>`).join('');r.querySelector('.marks').setAttribute('aria-label',marksOf(duel,k).map(v=>v===1?'שער':v===0?'החמצה':'').filter(Boolean).join(', '))}}};
       hud.marks({kicks:{a:[],b:[]},log:[],winner:null,first});
+      el.querySelector('#watchlink')?.addEventListener('click',()=>shareWatch(net.code));
       const stop=()=>{if(over)return;over=true;ac.abort();audio.stopAll()};
       const quit=()=>{stop();if(R)R.fail=null;exit()};
       el.querySelector('#quit').onclick=()=>{if(over)return quit();const p=el.querySelector('#panel');p.hidden=false;p.innerHTML=resPanel('ask','לצאת מהדו־קרב?',`<button type="button" class="btn big" id="stay">ממשיכים לשחק</button><button type="button" class="btn big alt" id="leave">יציאה למסך הפנדלים</button>`);
@@ -333,6 +345,7 @@ export function startApp(root,{audio,haptics=null}){
   store.on=k=>{if(SYNC_KEYS.includes(k))cloud.touch()};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cloud.flush();const r=S.room;if(r){if(document.hidden)r.away();else r.back()}});addEventListener('pageshow',e=>{if(e.persisted&&S.room)S.room.back()});addEventListener('pagehide',()=>{cloud.flush()});
   if(debug)window.__cloud=cloud;
+  const watch=watchFeature({S,show,top,esc,toast,clubById,loadSquad,buildSide,cleanName,game,intro,getTransport,forgetLink});
   const wrapped=wrappedFeature({S,show,top,ASSET,debug,clubById,intro,back:()=>statsScreen()});
   const train=trainFeature({S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,practiceDone});
   const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon,cloud});

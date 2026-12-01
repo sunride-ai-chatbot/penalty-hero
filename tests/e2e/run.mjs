@@ -426,7 +426,7 @@ await step('cloud save: switch on shows a code, the game is filed, a second phon
 await step('home screen: an iPhone in Safari that has played a few games is asked once, kindly; the card explains, closes and does not return at once',async()=>{
   const ua='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
   const ctx=await browser.newContext({viewport:{width:390,height:780},hasTouch:true,isMobile:true,locale:'he-IL',userAgent:ua});
-  await ctx.addInitScript(()=>{if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify({v:1,played:5,wins:2}))});
+  await ctx.addInitScript(()=>{localStorage.setItem('ph.wrappedSeen','1');if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify({v:1,played:5,wins:2}))});   // the summary's own hint (December) has had its turn
   const p=await page(ctx);await p.goto(BASE+'?debug');await p.waitForSelector(HOME);await p.waitForSelector('.a2hs',{timeout:15000});
   const box=await p.$eval('.a2hs',e=>{const r=e.getBoundingClientRect();return {b:r.bottom,w:r.width,vh:innerHeight}});assert.ok(box.b<=box.vh&&box.w<=390);
   assert.equal(await p.isVisible('.a2hs ol'),false);await p.click('.a2hs [data-how]');assert.equal(await p.isVisible('.a2hs ol'),true);assert.match(await p.textContent('.a2hs ol'),/הוסף למסך הבית/);
@@ -435,7 +435,7 @@ await step('home screen: an iPhone in Safari that has played a few games is aske
   await p.reload();await p.waitForSelector(HOME);await p.waitForTimeout(3500);assert.equal(await p.$('.a2hs'),null,'not again so soon');
   await ctx.close();
   /* the same player on a computer or in Chrome is not asked, and nor is one who has played little */
-  const ctx2=await phone();await ctx2.addInitScript(()=>localStorage.setItem('ph.stats',JSON.stringify({v:1,played:5})));const q=await page(ctx2);await q.goto(BASE+'?debug');await q.waitForSelector(HOME);await q.waitForTimeout(3500);assert.equal(await q.$('.a2hs'),null);await ctx2.close()});
+  const ctx2=await phone();await ctx2.addInitScript(()=>{localStorage.setItem('ph.wrappedSeen','1');localStorage.setItem('ph.stats',JSON.stringify({v:1,played:5}))});const q=await page(ctx2);await q.goto(BASE+'?debug');await q.waitForSelector(HOME);await q.waitForTimeout(3500);assert.equal(await q.$('.a2hs'),null);await ctx2.close()});
 
 await step('coming back: a guest refreshed in the middle of a duel returns from a card to the same kick, the host never notices, and "away" is told to the friend',async()=>{
   const ctx=await phone();const host=await page(ctx,{local:true}),guest=await page(ctx,{local:true});   // one browser, so the pages keep apart through the ns of the saved keys
@@ -471,7 +471,7 @@ await step('coming back: a guest refreshed in the middle of a duel returns from 
 
 await step('watching a cup match: a friend with a bye sees the other two play kick by kick, reacts with emoji that fly on all three phones, and the board agrees',async()=>{
   const ctx=await phone();const at=Date.now()+25000,id='E2W'+(at%1000),pids=['aaaaaa01','bbbbbb02','cccccc03'];const P=[];
-  for(const [i,pid] of pids.entries()){const p=await page(ctx,{local:true});P.push(p);await p.goto(BASE+`?debug=1&view=2d&pid=${pid}&cup=${id}&at=${at}&ns=${i}`)}
+  for(const [i,pid] of pids.entries()){const p=await page(ctx,{local:true});P.push(p);await p.addInitScript(()=>{window.__sw=[];const o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='ph.stats'){try{window.__sw.push(JSON.parse(v).played)}catch(e){}}return o.apply(this,arguments)}});await p.goto(BASE+`?debug=1&view=2d&pid=${pid}&cup=${id}&at=${at}&ns=${i}`)}
   const clubs=[['fr',null,'e:psg'],['il','il1','il:mta'],['fr',null,'e:psg']];
   for(const [i,p] of P.entries()){await p.waitForSelector(HOME);await fillName(p,['דני','מאיה','רן'][i]);await tile(p,'cupjoin');await p.waitForSelector('#avprev');await p.click('#swap');await pickClub(p,...clubs[i]);await p.waitForSelector('#join');await p.click('[data-ic="🦁"]');await p.waitForSelector('#avprev .ic');await p.click('#join');await p.waitForSelector('#app[data-screen=cuplobby]')}
   await Promise.all(P.map(p=>p.waitForSelector('#app[data-screen=cupbracket]',{timeout:70000})));
@@ -489,7 +489,8 @@ await step('watching a cup match: a friend with a bye sees the other two play ki
   const seen=await playOut(players);const a=await state(players[0]),b=await state(players[1]);assert.equal(a.scores,b.scores);
   await W.waitForFunction(()=>/המשחק נגמר/.test(document.querySelector('#panel')?.innerText||''),null,{timeout:60000});const w=await state(W);
   assert.equal(w.scores,a.scores,'the watcher saw the same marks and score as the players: '+w.scores+' / '+a.scores);assert.match(w.end,/המנצח/);
-  assert.equal(await W.evaluate(()=>JSON.parse(localStorage.getItem('ph.stats')||'{}').played||0),0,'watching does not count as a game of mine');
+  /* the tabs share one storage (the local transport needs that), so the players' own results are in it too: what counts is what the watcher's page itself saved */
+  assert.ok((await W.evaluate(()=>window.__sw)).every(x=>x===0),'watching does not count as a game of mine');
   await W.click('#panel [data-act=b]');await W.waitForSelector('#app[data-screen=cupbracket]',{timeout:20000});await ctx.close()});
 
 await step('training: one hub with three cards; goalkeeper mode (the scout speaks, ten kicks, saves counted); the scenarios (stars kept, a kicking one, a keeping one, a shoot-out that has already begun)',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await fillName(p,'מיכל');
@@ -525,6 +526,35 @@ await step('training: one hub with three cards; goalkeeper mode (the scout speak
   // the stars are part of what the cloud save keeps and survive a reload
   await p.reload();await p.waitForSelector(HOME);st=await stats();assert.equal(st.scn.w01||0,k1);
   await tile(p,'stats');await p.waitForSelector('#app[data-screen=stats]');assert.match(await p.textContent('.statlist'),/מצב שוער: שיא הצלות/);assert.match(await p.textContent('.statlist'),/תרחישים: כוכבים/);await ctx.close()});
+
+await step('your 2026: a button on the stats screen draws a 1080x1920 card from the real numbers and shares it; a fresh phone is told it is too early; December asks once',async()=>{
+  const seed={v:1,played:14,wins:9,bestStreak:4,shots:70,goals:61,faced:31,saves:9,scn:{w01:3,w02:2}};
+  const ctx=await phone();await ctx.addInitScript(s=>{localStorage.setItem('ph.wrappedSeen','1');if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify(s));if(!localStorage.getItem('ph.name'))localStorage.setItem('ph.name','מיכל');window.__shares=[];
+    navigator.canShare=()=>true;navigator.share=async d=>{window.__shares.push({files:(d.files||[]).map(f=>[f.name,f.type,f.size]),text:d.text||''})}},seed);
+  const p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await p.waitForSelector(HOME);
+  await tile(p,'stats');await p.waitForSelector('#app[data-screen=stats]');assert.match(await p.textContent('#wrapped'),/הסיכום שלך 2026/);await p.click('#wrapped');await p.waitForSelector('#app[data-screen=wrapped]');
+  await p.waitForSelector('.wrapimg img',{timeout:30000});assert.equal(await p.isEnabled('#share'),true);
+  // the picture: a real PNG, a story in size, with something drawn on it
+  const png=await p.evaluate(async()=>{const b=await window.__wrapped,buf=new Uint8Array(await b.arrayBuffer()),im=await createImageBitmap(b);return {type:b.type,size:b.size,sig:[...buf.slice(0,8)],w:im.width,h:im.height}});
+  assert.equal(png.type,'image/png');assert.deepEqual(png.sig,[137,80,78,71,13,10,26,10]);assert.deepEqual([png.w,png.h],[1080,1920]);assert.ok(png.size>60000,'a drawn card, not an empty canvas: '+png.size);
+  const shown=await p.$eval('.wrapimg img',i=>({src:i.src.startsWith('blob:'),w:i.naturalWidth,h:i.naturalHeight,alt:i.alt}));assert.equal(shown.src,true);assert.deepEqual([shown.w,shown.h],[1080,1920]);assert.match(shown.alt,/2026/);
+  // the share sheet gets the file and a line that says who and what
+  await p.click('#share');await p.waitForFunction(()=>window.__shares.length===1);const sh=await p.evaluate(()=>window.__shares[0]);
+  assert.deepEqual(sh.files,[['penalty-hero-2026.png','image/png',png.size]]);assert.match(sh.text,/מיכל · הסיכום שלי ל־2026.*61 שערים, 9 הצלות, 9 ניצחונות\. הצלף\./);assert.ok(sh.text.endsWith(' '+BASE),'the link to the game travels with it: '+sh.text);
+  // the back button returns to the stats, and the screen can be opened again (a second picture, no leftovers)
+  await p.click('[data-back]');await p.waitForSelector('#app[data-screen=stats]');await p.click('#wrapped');await p.waitForSelector('.wrapimg img',{timeout:30000});assert.equal(await p.$$eval('.wrapimg img',b=>b.length),1);
+  // without a share sheet the text is copied or the picture is saved: never silence
+  await p.evaluate(()=>{navigator.share=undefined;navigator.canShare=undefined;Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__copied=t}},configurable:true})});
+  await p.click('#share');await p.waitForFunction(()=>window.__copied);assert.match(await p.textContent('.res-status'),/הועתק/);assert.match(await p.evaluate(()=>window.__copied),/2026/);
+  assert.equal(await p.evaluate(()=>[...document.querySelectorAll('img')].every(i=>i.complete&&i.naturalWidth>0)),true);await ctx.close();
+  // a phone with no story: a kind message, no picture, no share button
+  const ctx2=await phone();const q=await page(ctx2);await q.goto(BASE+'?debug&view=2d');await q.waitForSelector(HOME);await tile(q,'stats');await q.waitForSelector('#app[data-screen=stats]');await q.click('#wrapped');await q.waitForSelector('#app[data-screen=wrapped]');
+  assert.match(await q.textContent('main'),/עוד מוקדם לסיכום/);assert.equal(await q.$('#share'),null);assert.equal(await q.$('.wrapimg'),null);await ctx2.close();
+  // December: a one-time word on the home screen, only for someone with a story, and not twice
+  const ctx3=await browser.newContext({viewport:{width:390,height:780},hasTouch:true,isMobile:true,locale:'he-IL'});await ctx3.clock.install({time:new Date(2026,11,5,12)});
+  await ctx3.addInitScript(s=>{if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify(s))},seed);
+  const r=await page(ctx3);await r.goto(BASE+'?debug&view=2d');await r.waitForSelector(HOME);await r.clock.runFor(4000);await r.waitForSelector('.toast');assert.match(await r.textContent('.toast'),/הסיכום שלך ל־2026 מוכן/);assert.equal(await r.evaluate(()=>localStorage.getItem('ph.wrappedSeen')),'1');
+  await r.reload();await r.waitForSelector(HOME);await r.clock.runFor(4000);assert.equal(await r.$('.toast'),null,'once');await ctx3.close()});
 
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);

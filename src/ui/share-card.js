@@ -1,22 +1,22 @@
 // Sharing a training result: a branded 4:5 picture drawn on a canvas from the real numbers and the game's own artwork,
 // then handed to the phone's share sheet; without file sharing, the text and the link; without that, the clipboard.
 export const CARD_W=1080,CARD_H=1350;
-const FONT='"Heebo","Rubik","Assistant","Arial Hebrew","Noto Sans Hebrew",system-ui,-apple-system,"Segoe UI",Arial,sans-serif';
+export const FONT='"Heebo","Rubik","Assistant","Arial Hebrew","Noto Sans Hebrew",system-ui,-apple-system,"Segoe UI",Arial,sans-serif';
 
 /** the words that travel with the picture (also the whole share when files are not supported) */
 export function shareText({name='',points,max,accuracy,bulls,avgCm,record=false}){
   const who=name?`${name} · `:'';
   return `${who}${points}/${max} נקודות בתרגול ב־Penalty Hero · דיוק ${accuracy}% · ${bulls} בולים · ממוצע ${avgCm} ס״מ מהמטרה${record?' · שיא חדש!':''}`}
 
-const load=src=>new Promise((res,rej)=>{const i=new Image();i.decoding='async';i.onload=()=>res(i);i.onerror=()=>rej(new Error('image '+src));i.src=src});
-function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
-const goldV=(c,y0,y1)=>{const g=c.createLinearGradient(0,y0,0,y1);g.addColorStop(0,'#fff3bd');g.addColorStop(.5,'#ebc055');g.addColorStop(1,'#a8741f');return g};
-const goldLine=(c,x0,y0,x1,y1)=>{const g=c.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,'#fbe4a0');g.addColorStop(.5,'#c8943a');g.addColorStop(1,'#f0cb70');return g};
+export const load=src=>new Promise((res,rej)=>{const i=new Image();i.decoding='async';i.onload=()=>res(i);i.onerror=()=>rej(new Error('image '+src));i.src=src});
+export function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+export const goldV=(c,y0,y1)=>{const g=c.createLinearGradient(0,y0,0,y1);g.addColorStop(0,'#fff3bd');g.addColorStop(.5,'#ebc055');g.addColorStop(1,'#a8741f');return g};
+export const goldLine=(c,x0,y0,x1,y1)=>{const g=c.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,'#fbe4a0');g.addColorStop(.5,'#c8943a');g.addColorStop(1,'#f0cb70');return g};
 /** a laurel branch of leaves along an arc (mirrored by the caller) */
-function laurel(c,x,y,h,flip){c.save();c.translate(x,y);if(flip)c.scale(-1,1);c.fillStyle=goldV(c,0,h);c.strokeStyle='#d9a83f';c.lineWidth=h*.03;c.beginPath();c.moveTo(0,h);c.quadraticCurveTo(-h*.25,h*.5,h*.1,0);c.stroke();
+export function laurel(c,x,y,h,flip){c.save();c.translate(x,y);if(flip)c.scale(-1,1);c.fillStyle=goldV(c,0,h);c.strokeStyle='#d9a83f';c.lineWidth=h*.03;c.beginPath();c.moveTo(0,h);c.quadraticCurveTo(-h*.25,h*.5,h*.1,0);c.stroke();
   for(let i=0;i<8;i++){const t=.08+.86*i/7,px=(1-t)*(1-t)*0+2*(1-t)*t*(-h*.25)+t*t*(h*.1),py=(1-t)*(1-t)*h+2*(1-t)*t*(h*.5)+t*t*0;
     for(const s of [-1,1]){c.save();c.translate(px,py);c.rotate(s*.9-t*1.3);c.beginPath();c.ellipse(h*.1,0,h*.1,h*.042,0,0,7);c.fill();c.restore()}}c.restore()}
-function icon(c,kind,x,y,s){c.save();c.translate(x,y);c.strokeStyle=goldV(c,-s,s);c.fillStyle=goldV(c,-s,s);c.lineWidth=s*.14;c.lineCap='round';
+export function icon(c,kind,x,y,s){c.save();c.translate(x,y);c.strokeStyle=goldV(c,-s,s);c.fillStyle=goldV(c,-s,s);c.lineWidth=s*.14;c.lineCap='round';
   if(kind==='target'){for(const r of [1,.62])c.beginPath(),c.arc(0,0,s*r,0,7),c.stroke();c.beginPath();c.arc(0,0,s*.22,0,7);c.fill()}
   else if(kind==='ball'){c.beginPath();c.arc(0,0,s,0,7);c.stroke();c.beginPath();for(let i=0;i<5;i++){const a=i*1.2566-1.5708;c.lineTo(Math.cos(a)*s*.45,Math.sin(a)*s*.45)}c.closePath();c.fill()}
   else{c.beginPath();c.arc(0,s*.35,s,Math.PI*.85,Math.PI*2.15);c.stroke();c.beginPath();c.moveTo(0,s*.35);c.lineTo(s*.55,-s*.35);c.stroke();c.beginPath();c.arc(0,s*.35,s*.12,0,7);c.fill()}

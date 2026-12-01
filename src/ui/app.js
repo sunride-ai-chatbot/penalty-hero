@@ -31,6 +31,8 @@ import {createReactions,reactionBar} from './reactions.js';
 import {EMOJIS} from '../net/protocol.js';
 import {wrap,wrapLobby,resumable,offerResume} from './net-resume.js';
 import {trainFeature} from './train-ui.js';
+import {wrappedFeature} from './wrapped-ui.js';
+import {hintDue} from '../core/wrapped.js';
 
 const ASSET=p=>new URL('../../assets/'+p,import.meta.url).href;
 const store={get(k,d=''){try{return localStorage.getItem('ph.'+k)??d}catch(e){return d}},set(k,v){try{if(v===null)localStorage.removeItem('ph.'+k);else localStorage.setItem('ph.'+k,v)}catch(e){}if(store.on)store.on(k)},on:null};
@@ -115,6 +117,7 @@ export function startApp(root,{audio,haptics=null}){
       if(debug)window.__ring=ring;
       let a2=null;const askT=setTimeout(()=>{if(screen!=='intro')return;
         if(rs){a2=offerResume({rs,onResume:resumeFrom,onDrop:r=>{store.set(SK('netSession'),null);store.set(SK('netLobby'),null);if(S.invite===r.code)setInvite('');intro()}});return}
+        if(hintDue(S.stats,store.get('wrappedSeen'))){store.set('wrappedSeen','1');toast('הסיכום שלך ל־2026 מוכן. הסטטיסטיקה ← הסיכום השנתי');return}
         a2=offerInstall({root:document.body,store,stats:S.stats})},rs?900:2200);   /* once in a while, after a few games: put the game on the home screen */
       return()=>{clearTimeout(askT);a2?.close();ring.destroy();document.removeEventListener('visibilitychange',vis);document.removeEventListener('visibilitychange',midnight);v.pause();v.removeAttribute('src');v.load()}})}
 
@@ -199,12 +202,12 @@ export function startApp(root,{audio,haptics=null}){
   const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
   function statsScreen(){const st=S.stats,D=st.daily;
     const row=(k,v)=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`;
-    show('stats',top('הסטטיסטיקה שלי',true,'נשמרת בטלפון הזה בלבד')+`<main class="body"><div class="card statlist">
+    show('stats',top('הסטטיסטיקה שלי',true,'נשמרת בטלפון הזה בלבד')+`<main class="body"><button type="button" class="btn big wrapbtn" id="wrapped"><span>הסיכום שלך 2026</span></button><div class="card statlist">
       ${row('דו־קרבים',st.played)}${row('ניצחונות',st.wins+' · '+pct(st.wins,st.played))}${row('רצף ניצחונות / שיא',st.streak+' / '+st.bestStreak)}
       ${row('בעיטות / שערים',st.shots+' / '+st.goals+' · '+pct(st.goals,st.shots))}${row('הצלות כששמרת',st.saves+' מתוך '+st.faced)}${row('מצב שוער: שיא הצלות',st.keepRuns?st.keepBest+' מתוך 10':'עוד לא שמרת')}${row('תרחישים: כוכבים',scnStars(st)+' מתוך '+MAX_STARS)}
       ${row('שיא הישרדות',st.survBest+' שערים')}${row('טורנירים: זכיות / ניסיונות',st.tourWins+' / '+st.tourPlayed)}
       ${row('אתגר יומי: רצף ימים / שיא',D.streak+' / '+D.best+' מתוך '+DAILY_KICKS)}${row('תרגול יומי: רצף ימים / שיא',st.prac.streak+' / '+st.prac.bestStreak)}${row('תרגול: דיוק / שיא',st.pracKicks?pct(st.pracPoints,st.pracKicks*3)+' / '+st.pracBest+' מתוך '+MAX_POINTS:'עוד לא התאמנת')}</div>
-      <button type="button" class="link" id="reset">איפוס הסטטיסטיקה</button></main>`,el=>{el.querySelector('[data-back]').onclick=intro;
+      <button type="button" class="link" id="reset">איפוס הסטטיסטיקה</button></main>`,el=>{el.querySelector('[data-back]').onclick=intro;el.querySelector('#wrapped').onclick=wrapped.screen;
       el.querySelector('#reset').onclick=()=>{const b=el.querySelector('#reset');if(b.dataset.sure){S.stats=parseStats(null);saveStats();cab.reset();statsScreen()}else{b.dataset.sure='1';b.textContent='ללחוץ שוב כדי למחוק הכול';}}})}
   /* a cup: quarter-final, semi-final, final. Win the shoot-out to go on, lose and you are out. */
   /* the cup against the computer: sixteen clubs in a World-Cup tree, four wins from the round of 16 to the final. Nothing is shown in
@@ -330,6 +333,7 @@ export function startApp(root,{audio,haptics=null}){
   store.on=k=>{if(SYNC_KEYS.includes(k))cloud.touch()};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cloud.flush();const r=S.room;if(r){if(document.hidden)r.away();else r.back()}});addEventListener('pageshow',e=>{if(e.persisted&&S.room)S.room.back()});addEventListener('pagehide',()=>{cloud.flush()});
   if(debug)window.__cloud=cloud;
+  const wrapped=wrappedFeature({S,show,top,ASSET,debug,clubById,intro,back:()=>statsScreen()});
   const train=trainFeature({S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,practiceDone});
   const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon,cloud});
   const cupDone=won=>{recordCup(S.stats,won);saveStats();const f=cab.lines(cab.fresh());if(f.length)toast(f.join(' · '),4800)};

@@ -8,6 +8,9 @@
 //   again  both            {team}           wants another duel in this room (maybe with another club)
 //   bye / p / full                           leaving / keep-alive / the room already has two players
 //   away / back                              a phone left for another app for a while (the other waits longer) / is here again
+//   watch  spectator -> host   "I am watching": the host answers with `log`, everything settled so far (see spectate.js)
+//   log    host -> everybody   {n, g, a, b, first, w, salt, kicks:[{k, kn, gn, kc, gc}]}   both nonces and both choices of every settled kick
+//   emo    anybody -> everybody {e}       a reaction (one of EMOJIS) that flies over the arena; never changes the duel
 // Every message carries v (protocol), f (sender id). `n` is the number of the duel in this room.
 //
 // Coming back: the phone keeps a session (on.save) with its own commitments and what it has seen of the other's, and a room made
@@ -21,6 +24,9 @@
 // modified client can still commit any aim it likes. A server-side resolver would be needed to rule that out.
 import {RULES_VERSION} from '../core/rules.js';
 export const PROTOCOL=3;
+/** the reactions a watcher can send; anything else is dropped on arrival */
+export const EMOJIS=['🔥','👏','😱','😂','⚽','🧤'];
+export const cleanEmoji=e=>EMOJIS.includes(e)?e:'';
 const hex=buf=>[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
 export async function sha256(text){return hex(await globalThis.crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))}
 export function randomNonce(){const a=new Uint8Array(16);globalThis.crypto.getRandomValues(a);return hex(a)}
@@ -58,6 +64,10 @@ export function createRoom({connect,code,host,me,catalog,resolveTeam,on,weather=
   function snapshot(){if(!duel||!info||closed)return null;const ks=[...kicks.entries()].filter(([,K])=>K.mine).sort((x,y)=>x[0]-y[0]).slice(-40).map(([k,K])=>({k,iKick:!!K.iKick,mine:K.mine,theirH:K.theirH||null,their:K.their||null,sentR:!!K.sentR,done:!!(K.done&&K.seed),seed:K.seed||null}));
     return {v:1,code,host:!!host,id,peer,peerTeam:peerTeam||'',peerName,n:duel.n,mine:duel.mine,salt:duel.salt,a:info.a,b:info.b,first:info.first,w:info.w,kicks:ks}}
   const persist=()=>{try{on.save&&on.save(snapshot())}catch(e){console.error(e)}};
+  /** for a watcher who came in late: who plays, and every settled kick with both nonces and both choices (all of it was revealed already) */
+  function sendLog(){if(!duel||!info||closed)return;const done=[...kicks.entries()].filter(([,K])=>K.done&&K.seed&&K.mine&&K.their).sort((x,y)=>x[0]-y[0]).slice(-40)
+      .map(([k,K])=>({k,kn:(K.iKick?K.mine:K.their).nonce,gn:(K.iKick?K.their:K.mine).nonce,kc:K.iKick?K.mine.choice:K.their.choice,gc:K.iKick?K.their.choice:K.mine.choice}));
+    send({t:'log',n:duel.n,g:peer,a:info.a,b:info.b,first:info.first,w:info.w,salt:duel.salt,kicks:done})}
   const send=m=>{if(ch&&!closed)ch.send({v:PROTOCOL,f:id,...m})};
   const setState=s=>{state=s;try{on.state&&on.state(s)}catch(e){console.error(e)}};
   function fail(message){if(closed)return;const pending=[...kicks.values()];close(false);for(const K of pending)if(K.reject)K.reject(new Error(message));try{on.fail&&on.fail(message)}catch(e){console.error(e)}}
@@ -68,6 +78,8 @@ export function createRoom({connect,code,host,me,catalog,resolveTeam,on,weather=
     send(startMsg);duel={n,mine:'a',salt};info={a:startMsg.a,b:startMsg.b,first:startMsg.first,w:startMsg.w};persist();setState('play');on.start({a:startMsg.a,b:startMsg.b,first:startMsg.first,mine:'a',n,w:startMsg.w})}
   async function onMessage(m){if(closed||!m||typeof m!=='object'||!m.f||m.f===id)return;
     if(m.v!==PROTOCOL){if(m.t==='hi'&&host)send({t:'full',to:m.f,why:'version'});return}
+    if(m.t==='emo'){const e=cleanEmoji(m.e);if(e)try{on.emoji&&on.emoji(e,m.f===peer)}catch(x){}return}   // from the other player or a watcher: it changes nothing but the picture
+    if(m.t==='watch'){if(host&&duel&&info)sendLog();return}
     if(m.t==='hi'&&host){if(peer&&m.f!==peer)return send({t:'full',to:m.f});last=now();
       if(m.rules!==RULES_VERSION||m.catalog!==catalog)return send({t:'full',to:m.f,why:'version'});
       if(duel&&startMsg)return send(startMsg);if(state==='over'||peer)return;       // already seen: the start is on its way

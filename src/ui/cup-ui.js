@@ -3,6 +3,8 @@
 import {esc} from './crest.js';
 import {newRoomCode} from '../net/transport.js';
 import {createRoom,MSG} from '../net/protocol.js';
+import {createSpectator} from '../net/spectate.js';
+import {runWatch} from '../game/match.js';
 import {weatherOf} from '../core/weather.js';
 import {createCupNet,CUP_MSG} from '../net/cup.js';
 import {kingApi,rowFor,rankKing,MIN_KICKS} from '../net/king.js';
@@ -35,7 +37,8 @@ export function cupFeature(C){
   const clubOf=id=>{try{return clubById(id)}catch(e){return null}};
   const avOf=id=>X.net?.avatarOf(id)||X.net?.cup?.players[id]?.av||'';
   const playerLine=(cup,id,extra='')=>{const p=id&&cup.players[id];if(!p)return `<div class="cp empty"><span class="av ini" aria-hidden="true">?</span><b>—</b></div>`;return `<div class="cp${id===S.pid?' me':''}">${avatarHtml(avOf(id),p.name)}<b>${esc(p.name)}</b>${extra}</div>`};
-  const closeMatch=()=>{clearTimeout(X.waitT);clearTimeout(X.closeT);if(X.room){try{X.room.close()}catch(e){}X.room=null}X.R=null};
+  const closeWatch=()=>{clearTimeout(X.backT);if(X.spec){try{X.spec.close()}catch(e){}X.spec=null}X.emo=null};
+  const closeMatch=()=>{clearTimeout(X.waitT);clearTimeout(X.closeT);closeWatch();if(X.room){try{X.room.close()}catch(e){}X.room=null}X.R=null};
   function closeCup(){closeMatch();clearInterval(X.startT);X.fireworks=false;if(X.net){try{X.net.close()}catch(e){}X.net=null}X.matchKey='';X.done=false;X.submitted=false;X.shown=false;store.set('cupActive','')}
 
   /* ---------- the start: the next public cup, or one for friends ---------- */
@@ -106,8 +109,9 @@ export function cupFeature(C){
   function paintBracket(){const n=X.net,cup=n?.cup;if(!cup||screen()!=='cupbracket')return;
     const rounds=[];for(let r=0;r<roundsOf(cup.size);r++){const ms=allMatches(cup).filter(v=>v.r===r&&v.status!=='empty');
       rounds.push(`<section class="round"><h2>${roundName(cup.size,r)}</h2>${ms.map(v=>{const res=v.res,w=v.w;const sc=(side)=>v.status==='bye'?(side==='a'?(v.a?'<i>פטור</i>':''):(v.b?'<i>פטור</i>':'')):res?`<i class="${res.kind!=='played'?'wo':''}">${res.kind==='played'?(side==='a'?res.ga:res.gb):(w===(side==='a'?v.a:v.b)?'ויתור':'')}</i>`:'';
-        return `<div class="cm ${v.status}${w&&v.a&&v.b?' decided':''}"><div class="${w===v.a&&v.a?'win':w&&v.a&&v.b?'lose':''}">${playerLine(cup,v.a,sc('a'))}</div><div class="${w===v.b&&v.b?'win':w&&v.a&&v.b?'lose':''}">${playerLine(cup,v.b,sc('b'))}</div></div>`}).join('')}</section>`)}
-    document.querySelector('#rounds').innerHTML=rounds.join('');
+        const watchable=v.status==='ready'&&v.a&&v.b&&v.a!==S.pid&&v.b!==S.pid&&!!cup.players[S.pid];   /* a match on now between two others: it can be watched, with reactions */
+        return `<div class="cm ${v.status}${w&&v.a&&v.b?' decided':''}"><div class="${w===v.a&&v.a?'win':w&&v.a&&v.b?'lose':''}">${playerLine(cup,v.a,sc('a'))}</div><div class="${w===v.b&&v.b?'win':w&&v.a&&v.b?'lose':''}">${playerLine(cup,v.b,sc('b'))}</div>${watchable?`<button type="button" class="cw" data-r="${v.r}" data-m="${v.m}">👁 צפה במשחק</button>`:''}</div>`}).join('')}</section>`)}
+    const box=document.querySelector('#rounds');box.innerHTML=rounds.join('');box.onclick=e=>{const b=e.target.closest('.cw');if(!b)return;const v=allMatches(cup).find(x=>x.r===+b.dataset.r&&x.m===+b.dataset.m);if(v)watchMatch(v)};
     document.querySelector('#board').innerHTML=`<table class="tbl"><thead><tr><th></th><th>שחקן</th><th>נצ׳</th><th>שערים</th><th>הצלחה</th></tr></thead><tbody>${standings(cup).map(r=>`<tr class="${r.id===S.pid?'me':''}"><td>${r.champion?'🏆':r.out?'✖':'⚽'}</td><td>${esc(r.name)}</td><td>${r.wins}</td><td><bdi>${r.goals}/${r.kicks}</bdi></td><td>${pct(r.goals,r.kicks)}</td></tr>`).join('')}</tbody></table>`;
     tickMine()}
   /* "my match": who I play, and how long until the whistle */
@@ -132,14 +136,29 @@ export function cupFeature(C){
     X.waitT=setTimeout(()=>{if(!started&&screen()==='cupwait'){claim();closeMatch();toast('היריב לא הגיע. עלית בויתור',3500);bracket()}},host?62000:90000);
     X.room=createRoom({connect:S.transport.connect,code:matchCode(n.cupId,v.r,v.m),host,me:()=>({team:my.id,name:nameOrDefault(),hash:my.hash}),catalog:getCatalog().version+'/'+RULES_VERSION,weather:hostWeather,timers:{retry:1200,silence:30000,lobby:60000},
       resolveTeam:async id=>{const c=clubOf(id);if(!c)return null;try{await loadSquad(c.id);return c.hash}catch(e){return null}},
-      on:{state:()=>{},again:()=>{},
+      on:{state:()=>{},again:()=>{},emoji:e=>X.emo?.show?.(e),
         fail:message=>{if(started){if(n.cup?.results[v.r+':'+v.m]?.kind==='played')return;   // the shoot-out is settled: the other phone leaving now is not a walkover
           if(message===MSG.left||message===MSG.silent)claim();if(R.fail)R.fail(message);return}
           if(message===MSG.nobody){claim();closeMatch();toast('היריב לא הגיע. עלית בויתור',3500);return bracket()}
           clearTimeout(X.waitT);if(screen()==='cupwait')waiting('',message)},
         start:async({a,b,first,mine:side,w})=>{const room=X.room;started=true;clearTimeout(X.waitT);try{const [ca,cb]=[clubOf(a.team),clubOf(b.team)];const [sa,sb]=await Promise.all([loadSquad(ca.id),loadSquad(cb.id)]);if(X.room!==room)return;
             const A=buildSide(ca,sa,{participant:cleanName(a.name)||'שחקן'}),B=buildSide(cb,sb,{twin:cb.id===ca.id,participant:cleanName(b.name)||'שחקן'});
-            game({sides:{a:A,b:B},me:side,first,net:room,R,wx:weatherOf(w,true),exit:()=>{closeMatch();bracket()},custom:{end:res=>matchEnd(v,res,side)}})}catch(e){console.error(e);closeMatch();started=false;waiting('',MSG.version)}}}})}
+            game({sides:{a:A,b:B},me:side,first,net:room,R,wx:weatherOf(w,true),exit:()=>{closeMatch();bracket()},custom:{end:res=>matchEnd(v,res,side)},emo:(X.emo={show:null,send:null})})}catch(e){console.error(e);closeMatch();started=false;waiting('',MSG.version)}}}})}
+  /* a match between two others: I listen to its room, see every kick as they reveal it, and can send reactions that fly over the arena (here and on their phones) */
+  function watchMatch(v){const n=X.net,cup=n?.cup;if(!cup)return;closeMatch();const names=`${nameOf(cup,v.a)} נגד ${nameOf(cup,v.b)}`;
+    const waiting=(text,err)=>show('cupwatch',top(roundName(cup.size,v.r),true)+`<main class="body center"><p class="note"><b>${esc(names)}</b></p>${err?`<p class="err">${esc(err)}</p>`:`<p class="note" role="status">${esc(text)}</p><div class="spinner"></div>`}<button type="button" class="btn ghost" id="back">חזרה ללוח</button></main>`,el=>{
+      el.querySelector('[data-back]').onclick=el.querySelector('#back').onclick=()=>{closeWatch();bracket()}});
+    waiting('מתחבר למשחק…');let started=false;
+    X.emo={show:null,send:e=>!!X.spec&&X.spec.emoji(e)};
+    X.spec=createSpectator({connect:S.transport.connect,code:matchCode(n.cupId,v.r,v.m),on:{emoji:e=>X.emo?.show?.(e),fail:message=>{if(started)return;waiting('',message)},
+      info:async({a,b,first,w})=>{if(started)return;started=true;const spec=X.spec;try{const [ca,cb]=[clubOf(a.team),clubOf(b.team)];const [sa,sb]=await Promise.all([loadSquad(ca.id),loadSquad(cb.id)]);if(X.spec!==spec)return;
+          const A=buildSide(ca,sa,{participant:cleanName(a.name)||'שחקן'}),B=buildSide(cb,sb,{twin:cb.id===ca.id,participant:cleanName(b.name)||'שחקן'}),sides={a:A,b:B};
+          game({sides,me:'a',first,watch:true,wx:weatherOf(w,true),emo:X.emo,exit:()=>{closeWatch();bracket()},
+            runner:({arena,audio,hud,signal,wx})=>runWatch({arena,audio,sides,first,spec,hud,signal,wx}),
+            custom:{end:res=>({good:true,title:'המשחק נגמר',lines:[`${esc(A.participant)} ${res.score.a} : ${res.score.b} ${esc(B.participant)}`,`המנצח: ${esc(res.winner==='a'?A.participant:B.participant)}`],buttons:[['b','ללוח הטורניר',()=>{closeWatch();bracket()}]]})}})
+          /* a friend who is next in line must not keep the other waiting: back to the bracket on its own, where his own match starts */
+          X.backT=setTimeout(()=>{if(X.spec===spec&&screen()==='game'&&nextFor(X.net?.cup,S.pid)){closeWatch();bracket()}},9000)}
+        catch(e){console.error(e);closeWatch();started=false;waiting('',MSG.version)}}}})}
   /* both phones report the same result; the bracket takes whichever arrives first */
   function matchEnd(v,res,side){const n=X.net,cup=n.cup,k=res.duel.kicks,sum=a=>a.reduce((t,x)=>t+x,0);
     const ga=sum(k.a),gb=sum(k.b),ka=k.a.length,kb=k.b.length,aGoals=v.side==='a'?ga:gb,bGoals=v.side==='a'?gb:ga,aK=v.side==='a'?ka:kb,bK=v.side==='a'?kb:ka;

@@ -317,3 +317,14 @@ button{-webkit-tap-highlight-color:transparent}
 .a2hs{position:fixed;inset-inline:12px;bottom:calc(14px + var(--sab,0px));z-index:300;margin:auto;max-width:440px;padding:14px;border-radius:16px;border:1.5px solid rgba(222,176,72,.7);background:rgba(8,12,18,.96);color:#f1e6cc;animation:pop .25s ease-out;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 .a2hs p{margin:0 0 8px;display:flex;flex-direction:column;gap:3px;font-size:14.5px;line-height:1.4}.a2hs p strong{font-size:17px;color:#f6e9c4}
 .a2hs ol{margin:0 0 10px;padding-inline-start:20px;font-size:14.5px;line-height:1.55}.a2hs-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+
+/* reactions over the arena, and the watch button in the bracket */
+.emo-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:30}
+.emo-fly{position:absolute;bottom:6%;left:var(--x);font-size:calc(var(--s)*26px);line-height:1;animation:emoFly 2.6s ease-out forwards;filter:drop-shadow(0 2px 5px rgba(0,0,0,.55))}
+@keyframes emoFly{0%{transform:translate(0,0) scale(.4);opacity:0}12%{opacity:1;transform:translate(0,-26px) scale(1)}100%{transform:translate(var(--dx),-58vh) scale(1.2);opacity:0}}
+.emo-bar{flex:none;display:flex;justify-content:center;gap:8px;padding:6px 8px;background:#0b1016;border-top:1px solid rgba(222,176,72,.3)}
+.emo-bar button{width:48px;height:48px;border-radius:50%;border:1.5px solid rgba(222,176,72,.65);background:rgba(8,12,18,.8);font-size:26px;line-height:1;padding:0;color:#fff;-webkit-tap-highlight-color:transparent}
+.emo-bar button:active{transform:scale(.88)}
+.cm .cw{margin:6px 8px 8px;padding:6px 12px;border-radius:999px;border:1.5px solid rgba(198,242,78,.7);background:rgba(198,242,78,.12);color:#e9ffb5;font-size:14px;font-weight:700}
+@media (prefers-reduced-motion:reduce){.emo-fly{animation-duration:1.4s}}
+.role.watch{background:#2a3446;color:#cfe1ff}

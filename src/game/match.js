@@ -59,3 +59,32 @@ export async function runDuel({arena,audio,sides,me,first,net=null,hud,signal,ti
     await sleep(duel.winner?500:700,signal);
   }
   const score=scoreOf(duel);return {winner:duel.winner,score,won:duel.winner===me,duel}}
+
+/**
+ * Watching two others (a cup match between friends): no choice to make, nothing to send. spec.kick(k) gives the choices and the seed once both
+ * players have revealed; the picture is the same resolveKick as on their phones. Side 'a' is "us" for the words and the cheers.
+ * Resolves {winner, score, won, duel}. Rejects with AbortError when left. Stats are not touched: it is not my game.
+ */
+export async function runWatch({arena,audio,sides,first,spec,hud,signal,wx=null}){
+  const duel=createDuel(first);arena.weather&&arena.weather(wx);
+  while(!duel.winner){
+    const turn=turnOf(duel),T=sides[turn.side],G=sides[turn.keeperSide],iKick=turn.side==='a';
+    const taker=T.order[takerIndex(T.order.length,turn.index)],keeper=G.keeper,kits=kitsFor(T,G);
+    hud.turn({turn,taker,keeper,iKick,duel,takerSide:T,keeperSide:G});
+    const ok=await arena.scene({...kits,name:shirtName(taker),number:taker.no,gkNumber:keeper.no,pid:taker.id,left:leftFooted(taker.id),mood:moodOf(sides.a.club.id)});
+    if(signal?.aborted)throw Object.assign(new Error('aborted'),{name:'AbortError'});if(!ok)throw new Error('התמונה לא נטענה');
+    const pressure=pressureOf(duel);arena.pressure(pressure);
+    arena.info({taker:`${taker.he} #${taker.no} (${taker.shot})`,dive:'',how:''});audio?.whistle();arena.roleOff();arena.hint('צופים: ממתינים לבעיטה');
+    const x=await spec.kick(turn.k,{signal});
+    if(signal?.aborted)throw Object.assign(new Error('aborted'),{name:'AbortError'});
+    const result=resolveKick({aim:{x:x.kick.x,y:x.kick.y},meter:x.kick.m,shotSkill:taker.shot,keeperSkill:keeper.keep,dive:x.dive,curl:x.kick.c||0,feint:!!x.kick.f,rng:makeRng(String(x.seed)),wx});
+    const ends=endsDuel(duel,result.out==='goal');
+    arena.hint('');arena.info({dive:result.keeper.dir,how:`${result.how} x${result.x} y${result.y} p${result.power}`});
+    const settle=()=>{if(!recordKick(duel,turn.k,result.out))return;
+      const word=resultWord(result.how,iKick,result.catch,callBag);hud.marks(duel);arena.flash(word.text,word.good);arena.cheer(word.good?1:.3);
+      if(result.how==='goal')audio?.goal(iKick);else if(result.how==='save')audio?.save(result.catch);else if(result.how==='post')audio?.post();else audio?.miss(overTheBar(result))};
+    await arena.play(result,{onContact:()=>audio?.kick(result.power),onResult:settle,signal,decisive:ends});settle();
+    if(ends&&!signal?.aborted)await arena.replay(result,{signal});
+    if(ends&&!signal?.aborted)await arena.celebrate({signal,goal:result.how==='goal',win:iKick===(result.out==='goal')});
+    await sleep(duel.winner?500:700,signal)}
+  return {winner:duel.winner,score:scoreOf(duel),won:duel.winner==='a',duel}}

@@ -467,5 +467,28 @@ await step('coming back: a guest refreshed in the middle of a duel returns from 
   assert.equal(await guest.evaluate(()=>localStorage.getItem('ph.netSession.g')),null,'the duel is over: nothing to come back to');assert.equal(await host.evaluate(()=>localStorage.getItem('ph.netSession.h')),null);
   await ctx.close()});
 
+await step('watching a cup match: a friend with a bye sees the other two play kick by kick, reacts with emoji that fly on all three phones, and the board agrees',async()=>{
+  const ctx=await phone();const at=Date.now()+25000,id='E2W'+(at%1000),pids=['aaaaaa01','bbbbbb02','cccccc03'];const P=[];
+  for(const [i,pid] of pids.entries()){const p=await page(ctx,{local:true});P.push(p);await p.goto(BASE+`?debug=1&view=2d&pid=${pid}&cup=${id}&at=${at}&ns=${i}`)}
+  const clubs=[['fr',null,'e:psg'],['il','il1','il:mta'],['fr',null,'e:psg']];
+  for(const [i,p] of P.entries()){await p.waitForSelector(HOME);await fillName(p,['דני','מאיה','רן'][i]);await tile(p,'cupjoin');await p.waitForSelector('#avprev');await p.click('#swap');await pickClub(p,...clubs[i]);await p.waitForSelector('#join');await p.click('[data-ic="🦁"]');await p.waitForSelector('#avprev .ic');await p.click('#join');await p.waitForSelector('#app[data-screen=cuplobby]')}
+  await Promise.all(P.map(p=>p.waitForSelector('#app[data-screen=cupbracket]',{timeout:70000})));
+  /* who has the bye: the one whose "my match" box says so; the other two play */
+  const bye=await (async()=>{for(const t0=Date.now();Date.now()-t0<20000;){for(const [i,p] of P.entries())if(/פטור/.test(await p.textContent('#mine').catch(()=>'')))return i;await P[0].waitForTimeout(200)}throw new Error('nobody has a bye')})();
+  const W=P[bye],players=P.filter((_,i)=>i!==bye);
+  await W.waitForSelector('.cm.ready .cw',{timeout:20000});assert.match(await W.textContent('.cm.ready .cw'),/צפה/);assert.equal(await players[0].$('.cm.ready .cw'),null,'a player cannot "watch" his own match');
+  await W.click('.cm.ready .cw');await W.waitForSelector('#app[data-screen=game]',{timeout:60000});
+  await Promise.all(players.map(p=>p.waitForSelector('#app[data-screen=game]',{timeout:60000})));
+  const names=(await W.$$eval('.hud-row',r=>r.map(x=>x.innerText.replace(/\s+/g,' ')))).join(' / ');assert.ok(!/אתה/.test(names),'the watcher is nobody in the match: '+names);assert.match(names,/דני|מאיה|רן/);
+  await W.waitForSelector('.emo-bar button[data-e="🔥"]');assert.equal(await players[0].$('.emo-bar'),null,'the players only see reactions, they do not send');
+  await W.click('.emo-bar button[data-e="🔥"]');await W.waitForSelector('.emo-fly');for(const p of players)await p.waitForSelector('.emo-fly',{timeout:10000});
+  await W.click('.emo-bar button[data-e="👏"]');await W.waitForTimeout(100);
+  if(process.env.SHOTS){await W.waitForTimeout(700);await W.screenshot({path:process.env.SHOTS+'/watch.png'});await players[0].screenshot({path:process.env.SHOTS+'/player.png'})}   // for looking at it by eye
+  const seen=await playOut(players);const a=await state(players[0]),b=await state(players[1]);assert.equal(a.scores,b.scores);
+  await W.waitForFunction(()=>/המשחק נגמר/.test(document.querySelector('#panel')?.innerText||''),null,{timeout:60000});const w=await state(W);
+  assert.equal(w.scores,a.scores,'the watcher saw the same marks and score as the players: '+w.scores+' / '+a.scores);assert.match(w.end,/המנצח/);
+  assert.equal(await W.evaluate(()=>JSON.parse(localStorage.getItem('ph.stats')||'{}').played||0),0,'watching does not count as a game of mine');
+  await W.click('#panel [data-act=b]');await W.waitForSelector('#app[data-screen=cupbracket]',{timeout:20000});await ctx.close()});
+
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);

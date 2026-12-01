@@ -26,6 +26,8 @@ import {treeHtml} from './tree-ui.js';
 import {createStandFx} from './stand-fx.js';
 import {createCloud,loadNetConfig,SYNC_KEYS} from '../net/cloud.js';
 import {offerInstall} from './a2hs.js';
+import {createReactions,reactionBar} from './reactions.js';
+import {EMOJIS} from '../net/protocol.js';
 import {wrap,wrapLobby,resumable,offerResume} from './net-resume.js';
 
 const ASSET=p=>new URL('../../assets/'+p,import.meta.url).href;
@@ -275,16 +277,17 @@ export function startApp(root,{audio,haptics=null}){
           return {good:true,title:`עברת! ${res.goals} מתוך ${DAILY_KICKS}`,lines:[row,`האתגר היומי הושלם · ימים ברצף: ${S.stats.daily.streak}`],buttons:[['share','שתף את התוצאה',async()=>{const text=`Penalty Hero · אתגר יומי ${key} · ${dailyWeather(key).name}\n${row} ${res.goals}/${DAILY_KICKS}`;try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('הועתק')}}catch(e){}},'alt',true],['home','יציאה',intro,'ghost']]}}}})}})}
 
   /* ---------- 8: the duel ---------- */
-  function game({sides,me,first,net=null,R=null,again=null,exit,runner=null,custom=null,wx}){const other=me==='a'?'b':'a';const W=wx===undefined?lookWx():wx;let arena=null,ac=new AbortController(),over=false;
-    const row=k=>`<div class="hud-row" data-side="${k}">${crestOf(sides[k].club)}<div class="hud-names"><strong>${esc(sides[k].club.short||sides[k].club.name)}</strong><small>${esc(sides[k].participant)}${k===me?' · אתה':''}</small></div><span class="marks" aria-hidden="true"></span><b class="score">0</b></div>`;
+  function game({sides,me,first,net=null,R=null,again=null,exit,runner=null,custom=null,wx,emo=null,watch=false}){const other=me==='a'?'b':'a';const W=wx===undefined?lookWx():wx;let arena=null,ac=new AbortController(),over=false;
+    const row=k=>`<div class="hud-row" data-side="${k}">${crestOf(sides[k].club)}<div class="hud-names"><strong>${esc(sides[k].club.short||sides[k].club.name)}</strong><small>${esc(sides[k].participant)}${k===me&&!watch?' · אתה':''}</small></div><span class="marks" aria-hidden="true"></span><b class="score">0</b></div>`;
     show('game',`<div class="hud"><div class="hud-side"><button type="button" class="icon" id="quit" aria-label="יציאה מהדו־קרב">${ic('close',{size:20})}</button><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${muteIcon()}</button></div><div class="hud-rows">${row(me)}${row(other)}</div></div>
       <div class="arena" id="arena"></div><div class="who" id="who" aria-live="polite"></div><div class="panel" id="panel" hidden></div>`,el=>{
       const release=keepAwake();const guard=e=>{if(net&&!over){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);
       arena=createArena(el.querySelector('#arena'),{debug,audio,force2d,fx,look:()=>cab.look(),quality:()=>({level:qualityLevel(S.set.quality,S.qAuto),auto:S.set.quality==='auto'&&(!debug||params.has('adapt'))}),onQuality:l=>{S.qAuto=Math.max(S.qAuto,l);store.set('qAuto',String(S.qAuto))}});if(debug)window.__ph={arena,sides,me,net};audio.bedOn();
+      if(emo){const layer=createReactions(el.querySelector('#arena'));emo.show=layer.show;if(emo.send)el.querySelector('#who').before(reactionBar(EMOJIS,e=>{if(emo.send(e))layer.show(e)}))}   /* reactions fly over the arena; watchers send them, players only see them */
       preloadFaces([sides.a,sides.b]);
       const hud={turn({turn,taker,keeper,iKick,takerSide,keeperSide}){for(const r of el.querySelectorAll('.hud-row'))r.classList.toggle('on',r.dataset.side===turn.side);
           const kit=kitsFor(takerSide,keeperSide).kit;   /* the face waits in the club's colour with the shirt number until the photograph is in */
-          el.querySelector('#who').innerHTML=`<button type="button" class="face" data-pid="${esc(taker.id)}" style="--kit:${kit};--ink:${inkFor(kit)}" aria-label="תמונת ${esc(taker.he)}"><b>${taker.no}</b></button><div><strong>בועט: ${esc(taker.he)} <bdi class="no">${taker.no}</bdi></strong><small>בעיטה <bdi>${taker.shot}</bdi> · בשער: ${esc(keeper.he)} <bdi>${keeper.keep}</bdi></small></div><span class="role ${iKick?'kick':'keep'}">${iKick?'אתה בועט':'אתה בשער'}${turn.sudden?' · הכרעה':''}</span>`;
+          el.querySelector('#who').innerHTML=`<button type="button" class="face" data-pid="${esc(taker.id)}" style="--kit:${kit};--ink:${inkFor(kit)}" aria-label="תמונת ${esc(taker.he)}"><b>${taker.no}</b></button><div><strong>בועט: ${esc(taker.he)} <bdi class="no">${taker.no}</bdi></strong><small>בעיטה <bdi>${taker.shot}</bdi> · בשער: ${esc(keeper.he)} <bdi>${keeper.keep}</bdi></small></div><span class="role ${watch?'watch':iKick?'kick':'keep'}">${watch?'צופה':iKick?'אתה בועט':'אתה בשער'}${turn.sudden?' · הכרעה':''}</span>`;
           loadFace(taker).then(f=>{const box=el.querySelector('#who .face');if(!f||!box||box.dataset.pid!==taker.id)return;const img=new Image();img.alt='';img.decoding='async';img.draggable=false;
             img.onload=()=>{if(box.isConnected&&box.dataset.pid===taker.id){box.append(img);box.classList.add('has')}};img.src=f.src;
             if(f.credit){box.title=`צילום: ${f.credit.author} · ${f.credit.license}`;box.onclick=()=>toast(`צילום: ${f.credit.author||'לא ידוע'}${f.credit.license?' · '+f.credit.license:''} · Wikimedia Commons`,3200)}})},
@@ -316,7 +319,7 @@ export function startApp(root,{audio,haptics=null}){
         if(R){R.ended={peerWants:()=>{if(screen==='game'&&!p.querySelector('#again')?.disabled)paintEnd('היריב רוצה משחק חוזר')},alone:()=>{if(screen==='game')paintEnd('היריב עזב את החדר')}};R.fail=m=>{if(screen==='game')paintEnd(m);else lobby(m)}}
         paintEnd(net&&net.theirAgain?'היריב רוצה משחק חוזר':'')},
         e=>{if(e&&e.name==='AbortError')return;console.error(e);failed(e&&e.message||'תקלה במשחק')});
-      return()=>{over=true;ac.abort();release();window.removeEventListener('beforeunload',guard);document.removeEventListener('visibilitychange',vis);audio.stopAll();try{arena.dispose()}catch(e){}if(debug)window.__ph=null;if(R){R.ended=null}}})}
+      return()=>{over=true;ac.abort();release();window.removeEventListener('beforeunload',guard);document.removeEventListener('visibilitychange',vis);audio.stopAll();try{arena.dispose()}catch(e){}if(emo)emo.show=null;if(debug)window.__ph=null;if(R){R.ended=null}}})}
 
   const fx=createStandFx({asset:ASSET,root,enabled:()=>qualityLevel(S.set.quality,S.qAuto)<2});if(debug)window.__fx=fx;
   const cab=cabinetFeature({S,show,top,store,intro,toast,audio,asset:ASSET});

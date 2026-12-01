@@ -14,6 +14,7 @@ export const FIELDS=[
   {id:'mist',name:'ערפל',title:'מגרש הערפל',swatch:['#0e1620','#8aa6bf']},{id:'golden',name:'שקיעה זהובה',title:'מגרש השקיעה הזהובה',swatch:['#3b2410','#ffc27a']},{id:'rain',name:'גשם',title:'המגרש הגשום',swatch:['#0a0f16','#6f8aa6']}];
 const FREE={balls:['classic'],fields:['auto','night']};
 const dailyStreak=st=>Math.max(st.daily?.bestStreak||0,st.daily?.streak||0);
+const scnTotal=st=>Object.values(st.scn||{}).reduce((t,v)=>t+v,0);
 const pracStreak=st=>Math.max(st.prac?.bestStreak||0,st.prac?.streak||0);
 /** need: the number to reach; of(stats): where the player stands; opens: the prize, if any.
  *  The balls are hard to get: the retro ball asks for five days of daily practice in a row, the ice ball for five days of the daily challenge in a row. */
@@ -30,6 +31,9 @@ export const MEDALS=[
   {id:'run8',title:'שמונה שערים ברצף',need:8,of:s=>s.bestGoalRun},
   {id:'saves10',title:'עשר הצלות',need:10,of:s=>s.saves},
   {id:'saves30',title:'30 הצלות',need:30,of:s=>s.saves},
+  {id:'keep3',title:'שוער: שלוש הצלות בסבב אחד',need:3,of:s=>s.keepBest},
+  {id:'keep5',title:'שוער מעולה: חמש הצלות בסבב אחד',need:5,of:s=>s.keepBest},
+  {id:'keep6',title:'חומת ברזל: שש הצלות בסבב אחד',need:6,of:s=>s.keepBest},
   {id:'shutout',title:'ניצחון בלי ספיגה',need:1,of:s=>s.shutouts},
   {id:'shutout3',title:'שלושה ניצחונות בלי ספיגה',need:3,of:s=>s.shutouts,opens:{field:'golden'}},
   {id:'streak3',title:'שלושה ניצחונות ברצף',need:3,of:s=>s.bestStreak},
@@ -47,6 +51,10 @@ export const MEDALS=[
   {id:'surv7',title:'הישרדות: שבעה שערים',need:7,of:s=>s.survBest,opens:{field:'rain'}},
   {id:'surv10',title:'הישרדות: עשרה שערים',need:10,of:s=>s.survBest,opens:{ball:'fire'}},
   {id:'surv15',title:'הישרדות: חמישה עשר שערים',need:15,of:s=>s.survBest},
+  {id:'scn10',title:'תרחישים: עשרה כוכבים',need:10,of:scnTotal},
+  {id:'scn30',title:'תרחישים: שלושים כוכבים',need:30,of:scnTotal},
+  {id:'scn60',title:'תרחישים: שישים כוכבים',need:60,of:scnTotal},
+  {id:'scn90',title:'תרחישים מושלמים: כל הכוכבים',need:90,of:scnTotal},
   {id:'cup1',title:'השתתפת בליגת חברים',need:1,of:s=>s.cupPlayed},
   {id:'champion',title:'אלוף: זכית בגביע או בליגה',need:1,of:s=>s.tourWins+s.cupWins,opens:{ball:'champ'}}];
 export const ballById=id=>BALLS.find(b=>b.id===id)||BALLS[0];

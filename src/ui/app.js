@@ -5,8 +5,9 @@ import {loadCatalog,getCatalog,clubById,loadSquad,buildSide,similarOpponent,leag
 import {inkFor} from './crest.js';
 import {marksOf,scoreOf} from '../core/duel.js';
 import {RULES_VERSION,makeRng} from '../core/rules.js';
-import {parseStats,recordKick,recordDuel,recordSurvival,recordPractice,recordTournament,recordDaily,recordCup,dayKey,DAILY_KICKS,DAILY_PASS,dailyDone,practiceDone,recordPracticeDay} from '../core/stats.js';
+import {parseStats,recordKick,recordDuel,recordSurvival,recordPractice,recordTournament,recordDaily,recordCup,scnStars,dayKey,DAILY_KICKS,DAILY_PASS,dailyDone,practiceDone,recordPracticeDay} from '../core/stats.js';
 import {runSurvival,runDaily,runPractice} from '../game/solo.js';
+import {MAX_STARS} from '../core/scenarios.js';
 import {createArena} from '../game/arena.js';
 import {runDuel} from '../game/match.js';
 import {createRoom,MSG} from '../net/protocol.js';
@@ -29,6 +30,7 @@ import {offerInstall} from './a2hs.js';
 import {createReactions,reactionBar} from './reactions.js';
 import {EMOJIS} from '../net/protocol.js';
 import {wrap,wrapLobby,resumable,offerResume} from './net-resume.js';
+import {trainFeature} from './train-ui.js';
 
 const ASSET=p=>new URL('../../assets/'+p,import.meta.url).href;
 const store={get(k,d=''){try{return localStorage.getItem('ph.'+k)??d}catch(e){return d}},set(k,v){try{if(v===null)localStorage.removeItem('ph.'+k);else localStorage.setItem('ph.'+k,v)}catch(e){}if(store.on)store.on(k)},on:null};
@@ -86,7 +88,7 @@ export function startApp(root,{audio,haptics=null}){
         if(how==='clipboard')say('התוצאה הועתקה, אפשר להדביק');else if(how==='download')say('התמונה נשמרה במכשיר');else if(how==='none')say('השיתוף לא נתמך כאן');else say('')}
       finally{btn.removeAttribute('aria-busy')}}}
   /** what the home tiles show: the daily ones are green and shut once done today, the cabinet blinks while a prize waits to be revealed */
-  const tileState=()=>{const key=dayKey(),done=new Set();if(dailyDone(S.stats,key))done.add('daily');if(practiceDone(S.stats,key))done.add('prac');return {done,pulse:new Set(cab.pending().length?['cabinet']:[])}};
+  const tileState=()=>{const key=dayKey(),done=new Set();if(dailyDone(S.stats,key))done.add('daily');return {done,pulse:new Set(cab.pending().length?['cabinet']:[])}};
   const netCtx=()=>({rules:RULES_VERSION,cat:getCatalog().version});
   const netResume=()=>{const rs=resumable(store.get(SK('netSession'),null),store.get(SK('netLobby'),null),Date.now(),netCtx());return rs&&(rs.kind==='lobby'||clubById(rs.team))?rs:null};
   function intro(){S.mode=null;const rs=netResume();
@@ -106,8 +108,8 @@ export function startApp(root,{audio,haptics=null}){
       const input=el.querySelector('#playerName');if(input)input.addEventListener('input',()=>setName(input.value));
       const born=dayKey(),midnight=()=>{if(!document.hidden&&screen==='intro'&&dayKey()!==born)intro()};document.addEventListener('visibilitychange',midnight);   /* a new day: the daily tiles open again */
       const choose=mode=>{if(input)setName(input.value);if((mode==='cup'||mode==='cupjoin')&&!S.name){toast('כתוב את שמך כדי להצטרף לליגה');input&&input.focus();return}
-        if(mode==='daily'&&dailyDone(S.stats,dayKey()))return toast('האתגר היומי הושלם. חוזרים מחר');if(mode==='prac'&&practiceDone(S.stats,dayKey()))return toast('התרגול היומי הושלם. חוזרים מחר');
-        if(S.name&&['cpu','net','cup','cupjoin','daily','prac','surv','tour','king'].includes(mode))S.nameChosen=true;S.mode=mode;if(mode==='stats')return statsScreen();if(mode==='cabinet')return cab.screen();if(mode==='settings')return settings.screen();if(mode==='king')return cup.kingScreen(intro);if(mode==='cup')return cup.home();if(mode==='cupjoin')return cup.register(S.cupInvite);if(mode==='daily')return daily();pickMine()};
+        if(mode==='daily'&&dailyDone(S.stats,dayKey()))return toast('האתגר היומי הושלם. חוזרים מחר');
+        if(S.name&&['cpu','net','cup','cupjoin','daily','prac','surv','tour','king'].includes(mode))S.nameChosen=true;S.mode=mode;if(mode==='stats')return statsScreen();if(mode==='cabinet')return cab.screen();if(mode==='settings')return settings.screen();if(mode==='king')return cup.kingScreen(intro);if(mode==='cup')return cup.home();if(mode==='cupjoin')return cup.register(S.cupInvite);if(mode==='daily')return daily();if(mode==='prac')return train.hub();pickMine()};
       el.querySelector('form.profile')?.addEventListener('submit',e=>{e.preventDefault();choose(primary)});   /* the keyboard's "done" starts the main action */
       let first=true;const ring=mountRing(el.querySelector('.ring'),{start:startMode,onOpen:choose,onTurn:m=>{if(first){first=false;return}store.set('homeTile',m)},reduced:!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)});
       if(debug)window.__ring=ring;
@@ -129,7 +131,7 @@ export function startApp(root,{audio,haptics=null}){
           if(b.dataset.country){P.country=b.dataset.country;const c=cat.countries.find(x=>x.id===P.country);P.league=c.leagues.length===1?c.leagues[0].id:null;paint()}
           else if(b.dataset.league){P.league=b.dataset.league;paint()}else if(b.dataset.club)done(b.dataset.club)})})};
     paint()}
-  function pickMine(){picker({title:'הקבוצה שלך',note:S.mode==='net'?'כל צד בוחר קבוצה משלו':'',back:intro,done:id=>{S.my=id;store.set('club',id);S.mode==='net'?lobby():S.mode==='tour'?tournament():S.mode==='surv'?survival():S.mode==='prac'?practice():opponent()}})}
+  function pickMine(){picker({title:'הקבוצה שלך',note:S.mode==='net'?'כל צד בוחר קבוצה משלו':'',back:['prac','keep','scn'].includes(S.mode)?train.hub:intro,done:id=>{S.my=id;store.set('club',id);S.mode==='net'?lobby():S.mode==='tour'?tournament():S.mode==='surv'?survival():S.mode==='prac'?practice():S.mode==='keep'?train.keeper():S.mode==='scn'?train.scenarios():opponent()}})}
 
   /* ---------- 5: the opponent (computer) ---------- */
   function opponent(){const my=clubById(S.my);if(!my)return pickMine();
@@ -199,7 +201,7 @@ export function startApp(root,{audio,haptics=null}){
     const row=(k,v)=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`;
     show('stats',top('הסטטיסטיקה שלי',true,'נשמרת בטלפון הזה בלבד')+`<main class="body"><div class="card statlist">
       ${row('דו־קרבים',st.played)}${row('ניצחונות',st.wins+' · '+pct(st.wins,st.played))}${row('רצף ניצחונות / שיא',st.streak+' / '+st.bestStreak)}
-      ${row('בעיטות / שערים',st.shots+' / '+st.goals+' · '+pct(st.goals,st.shots))}${row('הצלות כששמרת',st.saves+' מתוך '+st.faced)}
+      ${row('בעיטות / שערים',st.shots+' / '+st.goals+' · '+pct(st.goals,st.shots))}${row('הצלות כששמרת',st.saves+' מתוך '+st.faced)}${row('מצב שוער: שיא הצלות',st.keepRuns?st.keepBest+' מתוך 10':'עוד לא שמרת')}${row('תרחישים: כוכבים',scnStars(st)+' מתוך '+MAX_STARS)}
       ${row('שיא הישרדות',st.survBest+' שערים')}${row('טורנירים: זכיות / ניסיונות',st.tourWins+' / '+st.tourPlayed)}
       ${row('אתגר יומי: רצף ימים / שיא',D.streak+' / '+D.best+' מתוך '+DAILY_KICKS)}${row('תרגול יומי: רצף ימים / שיא',st.prac.streak+' / '+st.prac.bestStreak)}${row('תרגול: דיוק / שיא',st.pracKicks?pct(st.pracPoints,st.pracKicks*3)+' / '+st.pracBest+' מתוך '+MAX_POINTS:'עוד לא התאמנת')}</div>
       <button type="button" class="link" id="reset">איפוס הסטטיסטיקה</button></main>`,el=>{el.querySelector('[data-back]').onclick=intro;
@@ -242,12 +244,12 @@ export function startApp(root,{audio,haptics=null}){
         game({sides:{a:A,b:B},me:'a',first:'a',exit:intro,runner:({arena,audio,hud,signal,wx})=>runSurvival({arena,audio,sides:{a:A,b:B},hud,signal,best,wx}),custom:{end(res){
           const record=recordSurvival(S.stats,res.goals);saveStats();return {good:res.goals>0,title:res.goals?`${res.goals} שערים ברצף`:'לא הבקעת הפעם',lines:[record&&res.goals?'שיא חדש!':`השיא שלך: ${S.stats.survBest}`],buttons:[['again','עוד ניסיון',survival],['home','יציאה',intro,'ghost']]}}}})}})}
   /* practice: ten kicks at a marked spot, the score is how near the ball came */
-  async function practice(){const my=clubById(S.my);if(!my)return pickMine();S.mode='prac';if(practiceDone(S.stats,dayKey())){toast('התרגול היומי הושלם. חוזרים מחר');return intro()}const st=S.stats,acc=st.pracKicks?Math.round(100*st.pracPoints/(st.pracKicks*3)):0;
+  async function practice(){const my=clubById(S.my);if(!my)return pickMine();S.mode='prac';if(practiceDone(S.stats,dayKey())){toast('התרגול היומי הושלם. חוזרים מחר');return train.hub()}const st=S.stats,acc=st.pracKicks?Math.round(100*st.pracPoints/(st.pracKicks*3)):0;
     show('prac',top('תרגול יומי',true)+`<main class="body center"><div class="vs-one">${crestOf(my)}<strong>${esc(my.name)}</strong></div>
       <div class="card"><p class="big">${st.pracRuns?`השיא שלך: <b>${st.pracBest}</b> מתוך ${MAX_POINTS}`:'עוד לא התאמנת'}</p>${st.pracRuns?`<p class="note">דיוק כללי ${acc}% · ${st.pracBulls} בולים · ${st.pracKicks} בעיטות</p>`:''}
       <p class="note">סבב אחד ביום: ${SESSION} בעיטות. מי שמתאמן כמה ימים ברצף פותח הפתעות בארון הגביעים. ימים ברצף עכשיו: <b>${st.prac.streak}</b>.</p><p class="note">בכל בעיטה מסומנת מטרה בשער, והשוער עומד באמצע. בול שווה 3 נקודות, קרוב 2, באזור 1. אחרי כל בעיטה מראים כמה סנטימטרים החטאת.</p>
       <button type="button" class="btn big" id="go">התחל</button></div></main>`,el=>{
-      el.querySelector('[data-back]').onclick=intro;
+      el.querySelector('[data-back]').onclick=train.hub;
       el.querySelector('#go').onclick=async()=>{const b=el.querySelector('#go');b.disabled=true;b.textContent='טוען…';const op=similarOpponent(S.my);let sa,sb;
         try{[sa,sb]=await Promise.all([loadSquad(my.id),loadSquad(op.id)])}catch(e){b.disabled=false;b.textContent='התחל';return toast('לא הצלחנו לטעון את הסגלים. בדקו את החיבור.')}if(screen!=='prac')return;
         const A=buildSide(my,sa,{participant:nameOrDefault()}),B=buildSide(op,sb,{twin:op.id===my.id,participant:'המחשב'});
@@ -328,6 +330,7 @@ export function startApp(root,{audio,haptics=null}){
   store.on=k=>{if(SYNC_KEYS.includes(k))cloud.touch()};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cloud.flush();const r=S.room;if(r){if(document.hidden)r.away();else r.back()}});addEventListener('pageshow',e=>{if(e.persisted&&S.room)S.room.back()});addEventListener('pagehide',()=>{cloud.flush()});
   if(debug)window.__cloud=cloud;
+  const train=trainFeature({S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,practiceDone});
   const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon,cloud});
   const cupDone=won=>{recordCup(S.stats,won);saveStats();const f=cab.lines(cab.fresh());if(f.length)toast(f.join(' · '),4800)};
   const cup=cupFeature({fx,cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,hostWeather:()=>lookWx().id,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub:picker});

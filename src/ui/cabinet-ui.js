@@ -10,7 +10,7 @@ import {ic} from './icons.js';
 const ART={ball:'cabinet/balls/',field:'cabinet/stadiums/'};
 export const artPath=(kind,id)=>ART[kind]+id+'.webp';
 /** The medal artwork (assets/cabinet/medals): one badge per medal; medals of the same family share a picture. */
-export const BADGE_OF={run8:'run5',streak5:'streak3',prac7:'prac3',sniper:'wins25',sniper10:'wins25'};
+export const BADGE_OF={run8:'run5',streak5:'streak3',prac7:'prac3',sniper:'wins25',sniper10:'wins25',keep3:'saves10',keep5:'saves30',keep6:'shutout3',scn10:'prac3',scn30:'daily5',scn60:'cup1',scn90:'champion'};
 export const badgeKey=id=>BADGE_OF[id]||id;
 export const badgePath=id=>'cabinet/medals/b-'+badgeKey(id)+'.webp';
 /* the gold medal with a check, and the tab icons; the gradients are defined once, in a hidden sheet at the top of the list */

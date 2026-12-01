@@ -14,10 +14,11 @@ const callBag=makeCallBag();   // one bag for the whole visit: ten different goa
  * net       null against the computer, else {exchange(k, choice, iKick)}
  * hud       {turn(info), marks(duel), wait(text)}
  * wx        the conditions on the pitch (weather.js): null is clear
+ * preset    a shoot-out that has already begun (a scenario): the duel to go on from, instead of a new one
  * Resolves {winner, score, won}. Rejects with AbortError when left, or with the network's message.
  */
-export async function runDuel({arena,audio,sides,me,first,net=null,hud,signal,timeKick=10000,timeDive=net?10000:4500,wx=null}){
-  const duel=createDuel(first),local=makeRng((Math.random()*2**32)>>>0);arena.weather&&arena.weather(wx);   // the same condition on both phones (weather.js)
+export async function runDuel({arena,audio,sides,me,first,net=null,hud,signal,timeKick=10000,timeDive=net?10000:4500,wx=null,preset=null}){
+  const duel=preset||createDuel(first),local=makeRng((Math.random()*2**32)>>>0);arena.weather&&arena.weather(wx);if(preset)hud.marks(duel);   // a scenario starts from a shoot-out that has already begun (scenarios.js)   // the same condition on both phones (weather.js)
   /* back from another app or a refresh: the kicks that were settled before are rebuilt from the saved choices, without a picture (the same resolveKick, the same seeds) */
   if(net&&net.resumedKicks&&net.resumedKicks.length){
     for(const k of net.resumedKicks){const turn=turnOf(duel);if(duel.winner||turn.k!==k)break;const x=net.known(k);if(!x||!x.done)break;

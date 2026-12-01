@@ -5,7 +5,7 @@ export const TILES=[
   {mode:'net',     img:'net',     he:'מול חבר ברשת',     en:'ONLINE MATCH'},
   {mode:'king',    img:'king',    he:'מלך הפנדלים',      en:'PENALTY KING'},
   {mode:'cabinet', img:'cabinet', he:'ארון גביעים',      en:'TROPHY ROOM'},
-  {mode:'prac',    img:'prac',    he:'תרגול יומי',       en:'DAILY PRACTICE'},
+  {mode:'prac',    img:'prac',    he:'אימון',             en:'TRAINING'},
   {mode:'daily',   img:'daily',   he:'אתגר יומי',        en:'DAILY CHALLENGE'},
   {mode:'stats',   img:'stats',   he:'הסטטיסטיקה שלי',   en:'MY STATS'},
   {mode:'cup',     img:'cup',     he:'ליגת חברים',       en:'FRIENDS LEAGUE'},

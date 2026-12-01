@@ -41,7 +41,7 @@ test('the home tiles: every mode has its real artwork, a Hebrew name and an Engl
   const modes=TILES.map(t=>t.mode).sort();assert.deepEqual(modes,['cabinet','cpu','cup','daily','king','net','prac','settings','stats','surv','tour']);assert.deepEqual(TILES.slice(0,2).map(t=>t.mode),['cpu','net'],'the two ways to start a game are the first two tiles');
   for(const t of TILES){assert.ok(/[א-ת]/.test(t.he)&&/^[A-Z ]+$/.test(t.en),t.mode);const f=new URL(`assets/tiles/${t.img}.webp`,root);assert.ok(fs.statSync(f).size>5000&&fs.statSync(f).size<60000,t.img+' is real artwork, lightweight');assert.ok(SIZES[t.img])}
   const html=tilesHtml(p=>'assets/'+p);assert.equal((html.match(/<button/g)||[]).length,11);assert.ok(!/<svg/.test(html),'no vector stand-ins: the tiles are the supplied pictures');assert.equal((html.match(/<img /g)||[]).length,11);assert.ok(html.includes('data-mode="surv"'),'survival is kept');
-  assert.ok(/aria-label="מול המחשב · VS COMPUTER"/.test(html));assert.ok(/aria-label="מול חבר ברשת · ONLINE MATCH"/.test(html));assert.ok(/aria-label="תרגול יומי · DAILY PRACTICE"/.test(html));assert.ok(/aria-label="אתגר יומי · DAILY CHALLENGE"/.test(html));
+  assert.ok(/aria-label="מול המחשב · VS COMPUTER"/.test(html));assert.ok(/aria-label="מול חבר ברשת · ONLINE MATCH"/.test(html));assert.ok(/aria-label="אימון · TRAINING"/.test(html));assert.ok(/aria-label="אתגר יומי · DAILY CHALLENGE"/.test(html));
 });
 test('the daily tiles turn green and shut when done today; the cabinet blinks while a prize waits; nothing else changes',()=>{
   const plain=tilesHtml(p=>'assets/'+p),st=tilesHtml(p=>'assets/'+p,{done:new Set(['daily','prac']),pulse:new Set(['cabinet'])});

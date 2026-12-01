@@ -26,6 +26,7 @@ import {treeHtml} from './tree-ui.js';
 import {createStandFx} from './stand-fx.js';
 import {createCloud,loadNetConfig,SYNC_KEYS} from '../net/cloud.js';
 import {offerInstall} from './a2hs.js';
+import {wrap,wrapLobby,resumable,offerResume} from './net-resume.js';
 
 const ASSET=p=>new URL('../../assets/'+p,import.meta.url).href;
 const store={get(k,d=''){try{return localStorage.getItem('ph.'+k)??d}catch(e){return d}},set(k,v){try{if(v===null)localStorage.removeItem('ph.'+k);else localStorage.setItem('ph.'+k,v)}catch(e){}if(store.on)store.on(k)},on:null};
@@ -34,6 +35,7 @@ export const cleanName=s=>String(s||'').replace(/[\u0000-\u001f<>]/g,'').replace
 export function startApp(root,{audio,haptics=null}){
   const params=new URLSearchParams(location.search),debug=params.has('debug'),force2d=params.get('view')==='2d';if(debug)window.__audio=audio;
   const S={name:cleanName(store.get('name')),nameChosen:!!cleanName(store.get('name')),mode:null,my:store.get('club')||null,opp:null,invite:cleanCode(params.get('room')||params.get('pen')),room:null,transport:null,busy:null};
+  const NS=debug?(params.get('ns')||''):'',SK=k=>k+(NS?'.'+NS:'');   /* the saved room and duel: a test page may have a namespace, two phones never do */
   let leave=null,screen='';   // leave(): cleanup of the screen on show
   S.stats=parseStats(store.get('stats'));const saveStats=()=>store.set('stats',JSON.stringify(S.stats));
   /* the screen stays on while a duel is on: a locked phone drops the room */
@@ -83,7 +85,9 @@ export function startApp(root,{audio,haptics=null}){
       finally{btn.removeAttribute('aria-busy')}}}
   /** what the home tiles show: the daily ones are green and shut once done today, the cabinet blinks while a prize waits to be revealed */
   const tileState=()=>{const key=dayKey(),done=new Set();if(dailyDone(S.stats,key))done.add('daily');if(practiceDone(S.stats,key))done.add('prac');return {done,pulse:new Set(cab.pending().length?['cabinet']:[])}};
-  function intro(){S.mode=null;
+  const netCtx=()=>({rules:RULES_VERSION,cat:getCatalog().version});
+  const netResume=()=>{const rs=resumable(store.get(SK('netSession'),null),store.get(SK('netLobby'),null),Date.now(),netCtx());return rs&&(rs.kind==='lobby'||clubById(rs.team))?rs:null};
+  function intro(){S.mode=null;const rs=netResume();
     /* the invitation decides what the front card is; "against the computer" and "online" are cards of the ring like all the others */
     const primary=S.cupInvite?'cupjoin':S.invite?'net':'cpu';
     const st=tileState();
@@ -93,7 +97,7 @@ export function startApp(root,{audio,haptics=null}){
     const startMode=S.cupInvite||S.invite?primary:cab.pending().length?'cabinet':(store.get('homeTile',null)||'cpu');
     show('intro',`<video class="intro-video" muted loop playsinline webkit-playsinline autoplay preload="auto" poster="${ASSET('cinematic-stadium.webp')}" src="${ASSET('penalty-intro.mp4')}"></video><div class="intro-shade"></div>
       <div class="intro-body"><img class="intro-logo" src="${ASSET('penalty-crest.webp')}" width="640" height="648" alt="Penalty Hero"><h1 class="sr">Penalty Hero</h1>
-      <div class="dock">${S.cupInvite?`<p class="invite">הוזמנת לליגת חברים · מתחילים ב־<bdi>${cup.hhmm(S.cupInvite.at)}</bdi></p>`:S.invite?`<p class="invite">הוזמנת לדו־קרב · חדר <bdi dir="ltr">${S.invite}</bdi></p>`:''}
+      <div class="dock">${S.cupInvite?`<p class="invite">הוזמנת לליגת חברים · מתחילים ב־<bdi>${cup.hhmm(S.cupInvite.at)}</bdi></p>`:S.invite&&!(rs&&rs.code===S.invite)?`<p class="invite">הוזמנת לדו־קרב · חדר <bdi dir="ltr">${S.invite}</bdi></p>`:''}
         <div class="ring" role="group" aria-label="מצבי משחק">${tilesHtml(ASSET,st)}</div>
         ${S.nameChosen&&S.name?'':`<form class="profile" autocomplete="off"><span class="pf-user" aria-hidden="true">${ic('user',{size:30})}</span><label class="sr" for="playerName">שם השחקן</label><input id="playerName" name="nickname" type="text" dir="auto" maxlength="24" placeholder="איך קוראים לך?" value="${esc(S.name)}" enterkeyhint="done" autocapitalize="words" spellcheck="false"></form>`}</div></div>`,
     el=>{const v=el.querySelector('video'),play=()=>{const p=v.play();p&&p.catch&&p.catch(()=>{})};play();const vis=()=>{document.hidden?v.pause():play()};document.addEventListener('visibilitychange',vis);el.addEventListener('pointerdown',play,{passive:true});
@@ -105,7 +109,9 @@ export function startApp(root,{audio,haptics=null}){
       el.querySelector('form.profile')?.addEventListener('submit',e=>{e.preventDefault();choose(primary)});   /* the keyboard's "done" starts the main action */
       let first=true;const ring=mountRing(el.querySelector('.ring'),{start:startMode,onOpen:choose,onTurn:m=>{if(first){first=false;return}store.set('homeTile',m)},reduced:!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)});
       if(debug)window.__ring=ring;
-      let a2=null;const askT=setTimeout(()=>{if(screen==='intro')a2=offerInstall({root:document.body,store,stats:S.stats})},2200);   /* once in a while, after a few games: put the game on the home screen */
+      let a2=null;const askT=setTimeout(()=>{if(screen!=='intro')return;
+        if(rs){a2=offerResume({rs,onResume:resumeFrom,onDrop:r=>{store.set(SK('netSession'),null);store.set(SK('netLobby'),null);if(S.invite===r.code)setInvite('');intro()}});return}
+        a2=offerInstall({root:document.body,store,stats:S.stats})},rs?900:2200);   /* once in a while, after a few games: put the game on the home screen */
       return()=>{clearTimeout(askT);a2?.close();ring.destroy();document.removeEventListener('visibilitychange',vis);document.removeEventListener('visibilitychange',midnight);v.pause();v.removeAttribute('src');v.load()}})}
 
   /* ---------- 4: country → league → club ---------- */
@@ -159,8 +165,11 @@ export function startApp(root,{audio,haptics=null}){
       el.querySelector('#forget')?.addEventListener('click',()=>{setInvite('');lobby()});
       const code=el.querySelector('#code');code?.addEventListener('input',()=>{code.value=cleanCode(code.value)});
       el.querySelector('#joinCode')?.addEventListener('click',()=>{const c=cleanCode(code.value);if(c.length!==6){code.focus();return toast('קוד חדר הוא שישה תווים')}setInvite(c);go(false,c)})})}
-  function closeRoom(){if(S.room){try{S.room.close()}catch(e){}S.room=null}}
-  function room(host,code){closeRoom();setInvite(code);const R={ended:null,rematch:null};
+  function closeRoom(){if(S.room){try{S.room.close()}catch(e){}S.room=null}store.set(SK('netLobby'),null)}
+  /** back to a room or a duel that was left (another app, a refresh): the same room, the same kick */
+  async function resumeFrom(rs){S.mode='net';if(!S.transport)S.transport=await loadTransport(new URL('../../config/network.json',import.meta.url),{allowLocal:true});if(!S.transport.available){store.set(SK('netSession'),null);store.set(SK('netLobby'),null);return intro()}
+    if(rs.kind==='duel'){S.my=rs.team;room(rs.host,rs.code,rs.session)}else{if(!clubById(S.my))return pickMine();room(true,rs.code)}}
+  function room(host,code,resume=null){closeRoom();setInvite(code);const R={ended:null,rematch:null};
     const mine=()=>{const c=clubById(S.my);return {team:c.id,name:nameOrDefault(),hash:c.hash}};
     const paint=state=>{if(screen==='game')return;const my=clubById(S.my),link=inviteLink(code);
       const text={connecting:MSG.connecting,open:'החדר פתוח. שלח את הקישור לחבר — המשחק יתחיל כשהוא ייכנס.',joining:'מתחבר לחדר… ממתין לבעל החדר.',play:'מתחילים!'}[state]||'';
@@ -170,10 +179,11 @@ export function startApp(root,{audio,haptics=null}){
         el.querySelector('[data-back]').onclick=()=>{closeRoom();if(host)setInvite('');lobby()};
         el.querySelector('#share')?.addEventListener('click',async()=>{const data={title:'Penalty Hero',text:`${inviter()} מזמין אותך לדו־קרב פנדלים`,url:link};try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e&&e.name==='AbortError')return}
           try{await navigator.clipboard.writeText(`${data.text} ${link}`);toast('ההזמנה הועתקה')}catch(e){el.querySelector('.linkbox').select();toast('סמנו והעתיקו את הקישור')}})})};
-    S.room=createRoom({connect:S.transport.connect,code,host,me:mine,catalog:getCatalog().version+'/'+RULES_VERSION,weather:()=>lookWx().id,
+    S.room=createRoom({connect:S.transport.connect,code,host,resume,me:mine,catalog:getCatalog().version+'/'+RULES_VERSION,weather:()=>lookWx().id,
       resolveTeam:async id=>{const c=clubById(id);if(!c)return null;try{await loadSquad(c.id);return c.hash}catch(e){return null}},
-      on:{state:s=>{if(s==='alone'&&R.ended)R.ended.alone();else if(s!=='play'&&s!=='over')paint(s)},
-        fail:message=>{const was=S.room;S.room=null;if(R.fail)return R.fail(message);if(was)lobby(message)},
+      on:{save:s=>store.set(SK('netSession'),s?wrap(s,netCtx()):null),peer:s=>toast(s==='away'?'החבר יצא לרגע. מחכים לו…':'החבר חזר',s==='away'?4200:1800),
+        state:s=>{if(host&&s==='open')store.set(SK('netLobby'),wrapLobby(code));else if(s==='play')store.set(SK('netLobby'),null);if(s==='alone'&&R.ended)R.ended.alone();else if(s!=='play'&&s!=='over')paint(s)},
+        fail:message=>{store.set(SK('netLobby'),null);const was=S.room;S.room=null;if(R.fail)return R.fail(message);if(was)lobby(message)},
         again:()=>{R.ended&&R.ended.peerWants()},
         start:async({a,b,first,mine:side,w})=>{const room=S.room;try{const [ca,cb]=[clubById(a.team),clubById(b.team)];const [sa,sb]=await Promise.all([loadSquad(ca.id),loadSquad(cb.id)]);if(S.room!==room)return;
             const A=buildSide(ca,sa,{participant:cleanName(a.name)||'שחקן'}),B=buildSide(cb,sb,{twin:cb.id===ca.id,participant:cleanName(b.name)||'שחקן'});
@@ -313,7 +323,7 @@ export function startApp(root,{audio,haptics=null}){
   /* the cloud save: every change to what the player keeps is filed a few seconds later; leaving the page files what is waiting */
   const cloud=createCloud({getConfig:()=>loadNetConfig(new URL('../../config/network.json',import.meta.url)),read:k=>store.get(k),write:(k,v)=>store.set(k,v)});
   store.on=k=>{if(SYNC_KEYS.includes(k))cloud.touch()};
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)cloud.flush()});addEventListener('pagehide',()=>{cloud.flush()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cloud.flush();const r=S.room;if(r){if(document.hidden)r.away();else r.back()}});addEventListener('pageshow',e=>{if(e.persisted&&S.room)S.room.back()});addEventListener('pagehide',()=>{cloud.flush()});
   if(debug)window.__cloud=cloud;
   const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon,cloud});
   const cupDone=won=>{recordCup(S.stats,won);saveStats();const f=cab.lines(cab.fresh());if(f.length)toast(f.join(' · '),4800)};

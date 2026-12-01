@@ -18,6 +18,13 @@ const callBag=makeCallBag();   // one bag for the whole visit: ten different goa
  */
 export async function runDuel({arena,audio,sides,me,first,net=null,hud,signal,timeKick=10000,timeDive=net?10000:4500,wx=null}){
   const duel=createDuel(first),local=makeRng((Math.random()*2**32)>>>0);arena.weather&&arena.weather(wx);   // the same condition on both phones (weather.js)
+  /* back from another app or a refresh: the kicks that were settled before are rebuilt from the saved choices, without a picture (the same resolveKick, the same seeds) */
+  if(net&&net.resumedKicks&&net.resumedKicks.length){
+    for(const k of net.resumedKicks){const turn=turnOf(duel);if(duel.winner||turn.k!==k)break;const x=net.known(k);if(!x||!x.done)break;
+      const T=sides[turn.side],G=sides[turn.keeperSide],taker=T.order[takerIndex(T.order.length,turn.index)],keeper=G.keeper,iKick=turn.side===me;
+      const result=resolveKick({aim:{x:x.kick.x,y:x.kick.y},meter:x.kick.m,shotSkill:taker.shot,keeperSkill:keeper.keep,dive:x.dive,curl:x.kick.c||0,feint:!!x.kick.f,rng:makeRng(String(x.seed)),wx});
+      recordKick(duel,k,result.out);hud.last&&hud.last({turn,result,iKick})}
+    hud.marks(duel)}
   while(!duel.winner){
     const turn=turnOf(duel),T=sides[turn.side],G=sides[turn.keeperSide],iKick=turn.side===me;
     const taker=T.order[takerIndex(T.order.length,turn.index)],keeper=G.keeper,kits=kitsFor(T,G);
@@ -29,7 +36,9 @@ export async function runDuel({arena,audio,sides,me,first,net=null,hud,signal,ti
     arena.role({iKick,keeperTag:iKick?`בשער: ${G.participant||keeper.he}`:'אתה בשער'});
     let kick,dive,seed;
     if(net){
-      if(iKick){arena.hint('החזק, כוון ושחרר כשהסמן באזור הלבן. קשת מעקלת · אצבע שנייה מטעה');const c=await arena.askKick({shotSkill:taker.shot,keeperSkill:keeper.keep,pressure,timeMs:timeKick,signal});
+      const pending=net.known&&net.known(turn.k);
+      if(pending&&pending.pending){arena.hint('חוזרים לבעיטה שכבר בחרת…');const x=await net.resumeKick(turn.k);kick={aim:{x:x.kick.x,y:x.kick.y},meter:x.kick.m,curl:x.kick.c,feint:!!x.kick.f};dive=x.dive;seed=x.seed}   // my choice for this kick was made before: it goes on, it is never chosen again
+      else if(iKick){arena.hint('החזק, כוון ושחרר כשהסמן באזור הלבן. קשת מעקלת · אצבע שנייה מטעה');const c=await arena.askKick({shotSkill:taker.shot,keeperSkill:keeper.keep,pressure,timeMs:timeKick,signal});
         arena.hint('ממתין לשוער…');const x=await net.exchange(turn.k,{x:c.aim.x,y:c.aim.y,m:c.meter,c:c.curl,f:c.feint?1:0},true);kick={aim:{x:x.kick.x,y:x.kick.y},meter:x.kick.m,curl:x.kick.c,feint:!!x.kick.f};dive=x.dive;seed=x.seed}
       else{arena.hint('אתה בשער: גרור את העיגול למקום הזינוק ושחרר');const c=await arena.askDive({timeMs:timeDive,signal});
         arena.hint('ממתין לבעיטה…');const x=await net.exchange(turn.k,{d:c.d},false);kick={aim:{x:x.kick.x,y:x.kick.y},meter:x.kick.m,curl:x.kick.c,feint:!!x.kick.f};dive=x.dive;seed=x.seed}

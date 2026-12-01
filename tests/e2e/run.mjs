@@ -159,14 +159,14 @@ await step('a whole duel against the computer: takers rotate, both roles, marks 
   assert.ok((await state(p)).scores.replace(/[^01]/g,'').length<=3,'a fresh duel: the old marks are gone');await p.click('#quit');await p.click('#leave');await p.waitForSelector(HOME);await ctx.close()});
 
 await step('two clients, one room: the link keeps the room, different clubs and names, same result in the same order, rematch',async()=>{const ctx=await phone();const host=await page(ctx,{local:true}),guest=await page(ctx,{local:true});
-  await host.goto(BASE+'?debug=1&view=2d');await fillName(host,'דני');await tile(host,'net');await pickClub(host,'fr',null,'e:psg');await host.click('#open');await host.waitForSelector('.linkbox');
+  await host.goto(BASE+'?debug=1&view=2d&ns=h');await fillName(host,'דני');await tile(host,'net');await pickClub(host,'fr',null,'e:psg');await host.click('#open');await host.waitForSelector('.linkbox');
   const link=await host.inputValue('.linkbox'),code=(await host.textContent('.code')).trim();assert.match(code,/^[A-HJ-NP-Z2-9]{6}$/);assert.ok(link.endsWith('?room='+code));assert.ok(host.url().includes('room='+code));
   {const club=(await host.textContent('.vs-one strong')).trim();   /* the invitation says who invites and with which club: "דני (club) מזמין אותך …" */
    await host.evaluate(()=>{window.__shared=null;Object.defineProperty(navigator,'share',{value:async d=>{window.__shared=d},configurable:true})});await host.click('#share');await host.waitForFunction(()=>window.__shared,null,{timeout:8000});
    const sh=await host.evaluate(()=>window.__shared);assert.equal(sh.text,`דני (${club}) מזמין אותך לדו־קרב פנדלים`);assert.equal(sh.url,link);
    await host.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined,configurable:true});window.__clip=null;Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.__clip=t}},configurable:true})});await host.click('#share');await host.waitForFunction(()=>window.__clip,null,{timeout:8000});
    assert.equal(await host.evaluate(()=>window.__clip),`דני (${club}) מזמין אותך לדו־קרב פנדלים ${link}`,'with no share sheet the copied text carries the words too')}
-  await guest.goto(link+'&debug=1&view=2d');await guest.waitForSelector(HOME);assert.match(await guest.textContent('.invite'),new RegExp(code));await fillName(guest,'מאיה');await tile(guest,'net');
+  await guest.goto(link+'&debug=1&view=2d&ns=g');await guest.waitForSelector(HOME);assert.match(await guest.textContent('.invite'),new RegExp(code));await fillName(guest,'מאיה');await tile(guest,'net');
   assert.ok(guest.url().includes('room='+code),'the room survives the opening screen');await pickClub(guest,'il','il1','il:mta');assert.ok(guest.url().includes('room='+code),'and the club choice');
   assert.match(await guest.textContent('#join'),new RegExp(code));await guest.click('#join');
   await Promise.all([host,guest].map(p=>p.waitForSelector('#app[data-screen=game]',{timeout:60000})));
@@ -434,6 +434,38 @@ await step('home screen: an iPhone in Safari that has played a few games is aske
   await ctx.close();
   /* the same player on a computer or in Chrome is not asked, and nor is one who has played little */
   const ctx2=await phone();await ctx2.addInitScript(()=>localStorage.setItem('ph.stats',JSON.stringify({v:1,played:5})));const q=await page(ctx2);await q.goto(BASE+'?debug');await q.waitForSelector(HOME);await q.waitForTimeout(3500);assert.equal(await q.$('.a2hs'),null);await ctx2.close()});
+
+await step('coming back: a guest refreshed in the middle of a duel returns from a card to the same kick, the host never notices, and "away" is told to the friend',async()=>{
+  const ctx=await phone();const host=await page(ctx,{local:true}),guest=await page(ctx,{local:true});   // one browser, so the pages keep apart through the ns of the saved keys
+  await host.goto(BASE+'?debug=1&view=2d&ns=h');await fillName(host,'דני');await tile(host,'net');await pickClub(host,'fr',null,'e:psg');await host.click('#open');await host.waitForSelector('.linkbox');
+  const link=await host.inputValue('.linkbox'),code=(await host.textContent('.code')).trim();
+  assert.match(await host.evaluate(()=>localStorage.getItem('ph.netLobby.h')),new RegExp(code),'an open room is kept, so the host can come back to it');
+  await guest.goto(link+'&debug=1&view=2d&ns=g');await guest.waitForSelector(HOME);await fillName(guest,'מאיה');await tile(guest,'net');await pickClub(guest,'il','il1','il:mta');await guest.click('#join');
+  await Promise.all([host,guest].map(p=>p.waitForSelector('#app[data-screen=game]',{timeout:60000})));
+  assert.equal(await host.evaluate(()=>localStorage.getItem('ph.netLobby.h')),null,'the duel began: no open room any more');
+  const settled=p=>p.evaluate(()=>[...document.querySelectorAll('.hud-row .marks i')].filter(i=>i.className==='in'||i.className==='no').length);
+  const act=(p,s,n)=>p.evaluate(([k,n])=>{const a=window.__ph.arena;if(k)a._kick([2.7,-2.6,0.3,3.0,-1.5,2.2][n%6],[0.5,1.8,1.1,0.7,2.0,1.3][n%6],[0.73,0.75,0.71,0.74,0.8,0.72][n%6]);else a._dive(['L','DR','UL','C','R','D'][n%6])},[s.kick,n]);
+  let n=0;for(const t0=Date.now();;){if(Date.now()-t0>150000)throw new Error('three kicks did not settle');const c=[await settled(host),await settled(guest)];if(c[0]>=3&&c[1]>=3)break;
+    for(const [i,p] of [host,guest].entries()){if(c[i]>=3)continue;const s=await state(p);if(s.kick||s.dive)await act(p,s,n++)}await host.waitForTimeout(80)}
+  /* the guest answers the fourth kick, the host has not: the commitment must be saved before the guest is refreshed */
+  const gs=await (async()=>{for(const t0=Date.now();Date.now()-t0<30000;){const s=await state(guest);if(s.kick||s.dive)return s;await guest.waitForTimeout(80)}throw new Error('the guest was not asked')})();await act(guest,gs,n++);
+  await guest.waitForFunction(()=>{try{return JSON.parse(localStorage.getItem('ph.netSession.g')).session.kicks.length>=4}catch(e){return false}},null,{timeout:15000});
+  const before=await state(guest);guest.on('dialog',d=>d.accept().catch(()=>{}));await guest.reload();await guest.waitForSelector(HOME);
+  await guest.waitForSelector('.a2hs.resume',{timeout:12000});assert.match(await guest.textContent('.a2hs.resume'),/דו־קרב פתוח מול דני/);assert.equal(await guest.$('.dock .invite'),null,'the room is not offered twice');
+  await guest.click('.a2hs.resume [data-go]');await guest.waitForSelector('#app[data-screen=game]',{timeout:60000});
+  await guest.waitForFunction(()=>[...document.querySelectorAll('.hud-row .marks i')].filter(i=>i.className==='in'||i.className==='no').length>=3,null,{timeout:20000});
+  await guest.waitForFunction(()=>/חוזרים לבעיטה שכבר בחרת/.test(document.body.innerText),null,{timeout:30000});const back=await state(guest);assert.ok(!back.kick&&!back.dive,'the fourth kick was answered before: the guest is not asked again');
+  assert.equal(back.scores.split(' ').map(x=>x.replace(/^[ab]\d:/,'')).join('').replace(/-/g,'').length,3,'the three settled kicks are on the board again');
+  /* "away" and "back" reach the host as words, not as silence */
+  await guest.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))});
+  await host.waitForFunction(()=>[...document.querySelectorAll('.toast')].some(t=>/יצא לרגע/.test(t.textContent)),null,{timeout:8000});
+  await guest.evaluate(()=>{Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'))});
+  await host.waitForFunction(()=>[...document.querySelectorAll('.toast')].some(t=>/החבר חזר/.test(t.textContent)),null,{timeout:8000});
+  /* now the host answers the fourth kick and the duel goes on to its end, the same on both phones */
+  const hs=await (async()=>{for(const t0=Date.now();Date.now()-t0<30000;){const s=await state(host);if(s.kick||s.dive)return s;await host.waitForTimeout(80)}throw new Error('the host was not asked')})();await act(host,hs,n++);
+  await playOut([host,guest]);const a=await state(host),b=await state(guest);assert.equal(a.scores,b.scores,'both phones show the same marks and score');assert.ok(/ניצחת/.test(a.end)!==/ניצחת/.test(b.end),'one winner');
+  assert.equal(await guest.evaluate(()=>localStorage.getItem('ph.netSession.g')),null,'the duel is over: nothing to come back to');assert.equal(await host.evaluate(()=>localStorage.getItem('ph.netSession.h')),null);
+  await ctx.close()});
 
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);

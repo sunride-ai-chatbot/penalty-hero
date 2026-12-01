@@ -24,9 +24,11 @@ import {weatherOf,fieldWeather,dailyWeather,weatherLine} from '../core/weather.j
 import {drawCup,settleRound,opponentOf,roundName,ROUNDS} from '../core/bracket.js';
 import {treeHtml} from './tree-ui.js';
 import {createStandFx} from './stand-fx.js';
+import {createCloud,loadNetConfig,SYNC_KEYS} from '../net/cloud.js';
+import {offerInstall} from './a2hs.js';
 
 const ASSET=p=>new URL('../../assets/'+p,import.meta.url).href;
-const store={get(k,d=''){try{return localStorage.getItem('ph.'+k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem('ph.'+k,v)}catch(e){}}};
+const store={get(k,d=''){try{return localStorage.getItem('ph.'+k)??d}catch(e){return d}},set(k,v){try{if(v===null)localStorage.removeItem('ph.'+k);else localStorage.setItem('ph.'+k,v)}catch(e){}if(store.on)store.on(k)},on:null};
 export const cleanName=s=>String(s||'').replace(/[\u0000-\u001f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,24);
 
 export function startApp(root,{audio,haptics=null}){
@@ -103,7 +105,8 @@ export function startApp(root,{audio,haptics=null}){
       el.querySelector('form.profile')?.addEventListener('submit',e=>{e.preventDefault();choose(primary)});   /* the keyboard's "done" starts the main action */
       let first=true;const ring=mountRing(el.querySelector('.ring'),{start:startMode,onOpen:choose,onTurn:m=>{if(first){first=false;return}store.set('homeTile',m)},reduced:!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)});
       if(debug)window.__ring=ring;
-      return()=>{ring.destroy();document.removeEventListener('visibilitychange',vis);document.removeEventListener('visibilitychange',midnight);v.pause();v.removeAttribute('src');v.load()}})}
+      let a2=null;const askT=setTimeout(()=>{if(screen==='intro')a2=offerInstall({root:document.body,store,stats:S.stats})},2200);   /* once in a while, after a few games: put the game on the home screen */
+      return()=>{clearTimeout(askT);a2?.close();ring.destroy();document.removeEventListener('visibilitychange',vis);document.removeEventListener('visibilitychange',midnight);v.pause();v.removeAttribute('src');v.load()}})}
 
   /* ---------- 4: country → league → club ---------- */
   function picker({title,note='',exclude=null,back,done}){const P={country:null,league:null};const cat=getCatalog();
@@ -307,7 +310,12 @@ export function startApp(root,{audio,haptics=null}){
 
   const fx=createStandFx({asset:ASSET,root,enabled:()=>qualityLevel(S.set.quality,S.qAuto)<2});if(debug)window.__fx=fx;
   const cab=cabinetFeature({S,show,top,store,intro,toast,audio,asset:ASSET});
-  const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon});
+  /* the cloud save: every change to what the player keeps is filed a few seconds later; leaving the page files what is waiting */
+  const cloud=createCloud({getConfig:()=>loadNetConfig(new URL('../../config/network.json',import.meta.url)),read:k=>store.get(k),write:(k,v)=>store.set(k,v)});
+  store.on=k=>{if(SYNC_KEYS.includes(k))cloud.touch()};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cloud.flush()});addEventListener('pagehide',()=>{cloud.flush()});
+  if(debug)window.__cloud=cloud;
+  const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon,cloud});
   const cupDone=won=>{recordCup(S.stats,won);saveStats();const f=cab.lines(cab.fresh());if(f.length)toast(f.join(' · '),4800)};
   const cup=cupFeature({fx,cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,hostWeather:()=>lookWx().id,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub:picker});
   S.cupInvite=cup.parseInvite(params);

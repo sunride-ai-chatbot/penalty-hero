@@ -297,9 +297,9 @@ await step('settings: ⚙️ opens the screen, each switch and level is kept, th
   await p.click('.sw[data-key=music]');await p.waitForFunction(()=>window.__audio.musicState().playing,null,{timeout:6000});
   await p.click('.chip[data-mvol="0.16"]');assert.equal(await p.evaluate(()=>window.__audio.musicState().level),.16);assert.equal(await p.$eval('.chip[data-mvol="0.16"]',b=>b.getAttribute('aria-pressed')),'true');await p.click('.chip[data-mvol="0.34"]');
   await p.click('[data-mute]');await p.waitForFunction(()=>window.__audio.musicState().muted&&!window.__audio.musicState().playing,null,{timeout:6000});await p.click('[data-mute]');await p.waitForFunction(()=>window.__audio.musicState().playing,null,{timeout:6000});
-  assert.match(await p.textContent('.note'),/אוטומטי.*מלאה/);
+  assert.match(await p.textContent('.setgroup:not(#cloudBox) .note'),/אוטומטי.*מלאה/);
   await p.click('.sw[data-key=voice]');await p.click('.sw[data-key=crowd]');await p.click('.chip[data-vol="1.4"]');await p.click('.chip[data-q=low]');
-  assert.deepEqual(await p.$$eval('.sw',b=>b.map(x=>x.getAttribute('aria-checked'))),['true','false','true','false','true']);assert.match(await p.textContent('.note'),/חסכונית/);
+  assert.deepEqual(await p.$$eval('.sw',b=>b.map(x=>x.getAttribute('aria-checked'))),['true','false','true','false','true']);assert.match(await p.textContent('.setgroup:not(#cloudBox) .note'),/חסכונית/);
   assert.deepEqual(JSON.parse(await p.evaluate(()=>localStorage.getItem('ph.settings'))),{quality:'low',voice:false,sfx:true,crowd:false,vol:1.4,haptics:true,music:true,musicVol:.34});
   await p.reload();await p.waitForSelector(HOME);await tile(p,'settings');
   assert.deepEqual(await p.$$eval('.sw',b=>b.map(x=>x.getAttribute('aria-checked'))),['true','false','true','false','true'],'kept after a reload');assert.equal(await p.$eval('.chip[data-q=low]',b=>b.getAttribute('aria-pressed')),'true');
@@ -382,6 +382,58 @@ await step('menu music: the track is short and starts loading before the first t
   await p.click('.splash',{timeout:2000}).catch(()=>{});await p.mouse.click(200,400);await p.waitForFunction(()=>window.__audio.musicState().playing,null,{timeout:6000});
   const t0=Date.now();await p.waitForFunction(()=>window.__audio.musicState().at>.3,null,{timeout:6000});assert.ok(Date.now()-t0<2500,'it is playing within a moment of the tap');
   await ctx.close()});
+
+/* a stand-in for the two Supabase functions behind the cloud save, shared by the phones of a test */
+const fakeCloud=async(p,{table,missing=false}={})=>{
+  await p.route('**/config/network.json',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({transport:'supabase',url:'https://fake.supabase.test',key:'sb_publishable_test'})}));
+  await p.route('https://fake.supabase.test/**',async r=>{const q=r.request(),h={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST,OPTIONS'};
+    if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});if(missing)return r.fulfill({status:404,headers:h,contentType:'application/json',body:'{}'});
+    const name=q.url().split('/rpc/')[1],b=q.postDataJSON();
+    if(name==='save_put'){table.set(b.p_code,b.p_data);return r.fulfill({headers:h,contentType:'application/json',body:'"2026-12-01T10:00:00Z"'})}
+    if(name==='save_get'){const d=table.get(b.p_code);return r.fulfill({headers:h,contentType:'application/json',body:JSON.stringify(d?[{data:d,updated_at:'2026-12-01T10:00:00Z'}]:[])})}
+    r.fulfill({status:404,headers:h,contentType:'application/json',body:'{}'})})};
+await step('cloud save: switch on shows a code, the game is filed, a second phone restores it after a question, a wrong code and a missing service are told plainly',async()=>{
+  const table=new Map();
+  const ctxA=await phone(),a=await page(ctxA);await fakeCloud(a,{table});await a.goto(BASE+'?debug');await a.waitForSelector(HOME);await fillName(a,'דני');
+  await a.evaluate(()=>{localStorage.setItem('ph.stats',JSON.stringify({v:1,played:9,wins:6,goals:31}));localStorage.setItem('ph.club','il:mta')});
+  await tile(a,'settings');await a.waitForSelector('#cloudBox #cOn');assert.equal(await a.$('#cloudBox .cloudcode'),null,'off until switched on');
+  await a.click('#cOn');await a.waitForSelector('#cloudBox .cloudcode');const code=(await a.textContent('#cloudBox .cloudcode')).replace(/-/g,'').trim();assert.match(code,/^[A-HJKMNP-Z2-9]{12}$/);
+  assert.equal(table.size,1);const filed=table.get(code);assert.equal(filed.keys.name,'דני');assert.equal(JSON.parse(filed.keys.stats).wins,6);assert.equal(filed.keys.club,'il:mta');assert.ok(!('settings' in filed.keys));
+  assert.equal(await a.evaluate(()=>localStorage.getItem('ph.saveCode')),code);assert.match(await a.textContent('#cloudBox'),/נשמר לאחרונה/);
+  /* a change of what is kept is filed by itself a few seconds later, and "save now" files at once */
+  await a.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ph.stats'));s.wins=7;localStorage.setItem('ph.stats',JSON.stringify(s));window.__cloud.touch()});
+  await a.waitForTimeout(5600);assert.equal(JSON.parse(table.get(code).keys.stats).wins,7,'filed by itself after a burst of changes');
+  await a.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ph.stats'));s.wins=8;localStorage.setItem('ph.stats',JSON.stringify(s))});await a.click('#cSave');await a.waitForFunction(()=>/נשמר\./.test(document.querySelector('#cloudBox').textContent));assert.equal(JSON.parse(table.get(code).keys.stats).wins,8);
+  /* a second phone: wrong code first, then the right one, with a question before anything is replaced */
+  const ctxB=await phone(),b=await page(ctxB);await fakeCloud(b,{table});await b.goto(BASE+'?debug');await b.waitForSelector(HOME);await fillName(b,'ישן');await tile(b,'settings');await b.waitForSelector('#cIn');
+  await b.fill('#cIn','abc');await b.click('#cGo');await b.waitForSelector('#cloudBox .err');assert.match(await b.textContent('#cloudBox .err'),/12 תווים/);
+  await b.fill('#cIn','K7QM-3XWD-9ABF');await b.click('#cGo');await b.waitForFunction(()=>/לא נמצאה שמירה/.test(document.querySelector('#cloudBox').textContent));
+  await b.fill('#cIn',code.toLowerCase().replace(/(.{4})(?=.)/g,'$1 '));await b.click('#cGo');await b.waitForSelector('#cloudBox .cloudfound');const ask=await b.textContent('#cloudBox .cloudfound');assert.match(ask,/דני/);assert.match(ask,/8 ניצחונות/);assert.match(ask,/31 שערים/);assert.match(ask,/מחליף את ההתקדמות/);
+  assert.equal(await b.evaluate(()=>localStorage.getItem('ph.name')),'ישן','asking changes nothing');await b.click('#cCancel');await b.waitForSelector('#cIn');assert.equal(await b.evaluate(()=>localStorage.getItem('ph.name')),'ישן');
+  await b.fill('#cIn',code);await b.click('#cGo');await b.waitForSelector('#cApply');await Promise.all([b.waitForNavigation({waitUntil:'domcontentloaded'}),b.click('#cApply')]);await b.waitForSelector(HOME);
+  assert.equal(await b.evaluate(()=>localStorage.getItem('ph.name')),'דני');assert.equal(JSON.parse(await b.evaluate(()=>localStorage.getItem('ph.stats'))).wins,8);assert.equal(await b.evaluate(()=>localStorage.getItem('ph.saveCode')),code,'the phone is now filed under the same code');
+  await tile(b,'settings');await b.waitForSelector('#cloudBox .cloudcode');assert.equal((await b.textContent('#cloudBox .cloudcode')).replace(/-/g,'').trim(),code);
+  /* stopping on this phone leaves the cloud as it was */
+  await b.click('#cOff');await b.click('#cOff2');await b.waitForSelector('#cOn');assert.equal(await b.evaluate(()=>localStorage.getItem('ph.saveCode')),'');assert.ok(table.has(code));
+  /* a server that was never set up: the card tells what to do */
+  const before=problems.length;const ctxC=await phone(),c=await page(ctxC);await fakeCloud(c,{table:new Map(),missing:true});await c.goto(BASE+'?debug');await c.waitForSelector(HOME);await tile(c,'settings');await c.waitForSelector('#cOn');await c.click('#cOn');
+  await c.waitForSelector('#cloudBox .err');assert.match(await c.textContent('#cloudBox .err'),/saves\.sql/);assert.equal(await c.evaluate(()=>localStorage.getItem('ph.saveCode')||''),'');
+  for(let i=problems.length-1;i>=before;i--)if(/404/.test(problems[i]))problems.splice(i,1);   // the 404 is the point of the last check
+  await ctxA.close();await ctxB.close();await ctxC.close()});
+
+await step('home screen: an iPhone in Safari that has played a few games is asked once, kindly; the card explains, closes and does not return at once',async()=>{
+  const ua='Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+  const ctx=await browser.newContext({viewport:{width:390,height:780},hasTouch:true,isMobile:true,locale:'he-IL',userAgent:ua});
+  await ctx.addInitScript(()=>{if(!localStorage.getItem('ph.stats'))localStorage.setItem('ph.stats',JSON.stringify({v:1,played:5,wins:2}))});
+  const p=await page(ctx);await p.goto(BASE+'?debug');await p.waitForSelector(HOME);await p.waitForSelector('.a2hs',{timeout:15000});
+  const box=await p.$eval('.a2hs',e=>{const r=e.getBoundingClientRect();return {b:r.bottom,w:r.width,vh:innerHeight}});assert.ok(box.b<=box.vh&&box.w<=390);
+  assert.equal(await p.isVisible('.a2hs ol'),false);await p.click('.a2hs [data-how]');assert.equal(await p.isVisible('.a2hs ol'),true);assert.match(await p.textContent('.a2hs ol'),/הוסף למסך הבית/);
+  await p.click('.a2hs [data-how]');await p.waitForSelector('.a2hs',{state:'detached'});
+  assert.equal(JSON.parse(await p.evaluate(()=>localStorage.getItem('ph.a2hs'))).n,1);
+  await p.reload();await p.waitForSelector(HOME);await p.waitForTimeout(3500);assert.equal(await p.$('.a2hs'),null,'not again so soon');
+  await ctx.close();
+  /* the same player on a computer or in Chrome is not asked, and nor is one who has played little */
+  const ctx2=await phone();await ctx2.addInitScript(()=>localStorage.setItem('ph.stats',JSON.stringify({v:1,played:5})));const q=await page(ctx2);await q.goto(BASE+'?debug');await q.waitForSelector(HOME);await q.waitForTimeout(3500);assert.equal(await q.$('.a2hs'),null);await ctx2.close()});
 
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);

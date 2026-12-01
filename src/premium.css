@@ -309,3 +309,11 @@ button{-webkit-tap-highlight-color:transparent}
 
 /* ---------- STAND EFFECTS (2.19.0): clips on pure black, laid over the screen with screen-blend ---------- */
 .stand-fx{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;mix-blend-mode:screen;z-index:60;opacity:0;transition:opacity .45s ease;background:transparent}
+
+/* cloud save card and the home-screen invitation */
+.cloudcode{margin:8px 0 10px;padding:12px 10px;text-align:center;border-radius:14px;border:1.5px dashed rgba(222,176,72,.65);background:rgba(0,0,0,.28);color:#f6e9c4;font:700 22px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;user-select:all;-webkit-user-select:all}
+.cloudin{display:flex;gap:8px;margin-top:10px;align-items:center}.cloudin .setname{margin:0;flex:1;min-width:0;height:44px;font-size:16px}.cloudin .chip{flex:0 0 auto}
+.cloudfound{margin-top:10px;padding:12px;border-radius:14px;border:1.5px solid rgba(198,242,78,.55);background:rgba(198,242,78,.08)}
+.a2hs{position:fixed;inset-inline:12px;bottom:calc(14px + var(--sab,0px));z-index:300;margin:auto;max-width:440px;padding:14px;border-radius:16px;border:1.5px solid rgba(222,176,72,.7);background:rgba(8,12,18,.96);color:#f1e6cc;animation:pop .25s ease-out;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.a2hs p{margin:0 0 8px;display:flex;flex-direction:column;gap:3px;font-size:14.5px;line-height:1.4}.a2hs p strong{font-size:17px;color:#f6e9c4}
+.a2hs ol{margin:0 0 10px;padding-inline-start:20px;font-size:14.5px;line-height:1.55}.a2hs-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}

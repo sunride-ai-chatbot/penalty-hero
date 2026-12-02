@@ -38,7 +38,7 @@ test('the six numbers come straight from the stats and tell the truth when there
   const d=wrappedData(st({shots:70,goals:61,faced:31,saves:9,played:14,wins:9,bestStreak:4,scn:{w01:3,w02:2}}),{name:'מיכל',clubName:'מכבי תל אביב',medals:{done:5,total:38},maxStars:90});
   assert.equal(d.year,2026);assert.equal(d.name,'מיכל');assert.equal(d.clubName,'מכבי תל אביב');assert.equal(d.story,true);assert.deepEqual(d.rows.map(r=>r.id),['goals','saves','wins','streak','medals','stars']);
   const by=id=>d.rows.find(r=>r.id===id);assert.equal(by('goals').v,61);assert.equal(by('goals').sub,'מתוך 70 · 87%');assert.equal(by('saves').v,9);assert.equal(by('saves').sub,'מתוך 31 בעיטות');assert.equal(by('wins').sub,'מתוך 14 דו־קרבים');assert.equal(by('streak').v,4);
-  assert.equal(by('medals').v,5);assert.equal(by('medals').sub,'מתוך 38');assert.equal(by('stars').v,5);assert.equal(by('stars').sub,'מתוך 90 בתרחישים');
+  assert.equal(by('medals').v,5);assert.equal(by('medals').sub,'מתוך 38');assert.equal(by('stars').v,5);assert.equal(by('stars').sub,'מתוך 90 באתגר');
   const e=wrappedData(emptyStats());assert.equal(e.story,false);assert.equal(e.name,'');assert.equal(e.kind,'rookie');for(const r of e.rows)assert.ok(Number.isFinite(r.v)&&!/NaN|undefined|Infinity/.test(r.sub),r.id);
   assert.equal(e.rows[0].sub,'','no kicks, no percentage');assert.equal(e.rows[4].sub,'','no medal total, no "out of"')});
 

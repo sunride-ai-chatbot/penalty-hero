@@ -51,10 +51,10 @@ export const MEDALS=[
   {id:'surv7',title:'הישרדות: שבעה שערים',need:7,of:s=>s.survBest,opens:{field:'rain'}},
   {id:'surv10',title:'הישרדות: עשרה שערים',need:10,of:s=>s.survBest,opens:{ball:'fire'}},
   {id:'surv15',title:'הישרדות: חמישה עשר שערים',need:15,of:s=>s.survBest},
-  {id:'scn10',title:'תרחישים: עשרה כוכבים',need:10,of:scnTotal},
-  {id:'scn30',title:'תרחישים: שלושים כוכבים',need:30,of:scnTotal},
-  {id:'scn60',title:'תרחישים: שישים כוכבים',need:60,of:scnTotal},
-  {id:'scn90',title:'תרחישים מושלמים: כל הכוכבים',need:90,of:scnTotal},
+  {id:'scn10',title:'האתגר: עשרה כוכבים',need:10,of:scnTotal},
+  {id:'scn30',title:'האתגר: שלושים כוכבים',need:30,of:scnTotal},
+  {id:'scn60',title:'האתגר: שישים כוכבים',need:60,of:scnTotal},
+  {id:'scn90',title:'האתגר המושלם: כל הכוכבים',need:90,of:scnTotal},
   {id:'cup1',title:'השתתפת בליגת חברים',need:1,of:s=>s.cupPlayed},
   {id:'champion',title:'אלוף: זכית בגביע או בליגה',need:1,of:s=>s.tourWins+s.cupWins,opens:{ball:'champ'}}];
 export const ballById=id=>BALLS.find(b=>b.id===id)||BALLS[0];

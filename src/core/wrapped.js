@@ -34,7 +34,7 @@ export function wrappedData(st,{name='',clubName='',medals={done:0,total:0},maxS
     {id:'wins',v:st.wins,l:'ניצחונות',sub:st.played?`מתוך ${st.played} דו־קרבים`:''},
     {id:'streak',v:st.bestStreak,l:'רצף ניצחונות',sub:'השיא שלך'},
     {id:'medals',v:medals.done,l:'מדליות',sub:medals.total?`מתוך ${medals.total}`:''},
-    {id:'stars',v:scnStars(st),l:'כוכבים',sub:`מתוך ${maxStars} בתרחישים`}];
+    {id:'stars',v:scnStars(st),l:'כוכבים',sub:`מתוך ${maxStars} באתגר`}];
   return {year:YEAR,name:String(name||'').slice(0,24),clubName:String(clubName||'').slice(0,40),kind:k.id,title:k.title,tagline:k.tagline,rows,story:hasStory(st)}}
 /** the words that travel with the picture */
 export function wrappedText(d){const who=d.name?`${d.name} · `:'',g=d.rows.find(r=>r.id==='goals').v,s=d.rows.find(r=>r.id==='saves').v,w=d.rows.find(r=>r.id==='wins').v;

@@ -38,10 +38,10 @@ test('sharing: a failing file share falls back to text; a failing sheet to the c
 });
 
 test('the home tiles: every mode has its real artwork, a Hebrew name and an English one, and all modes the app routes are present',()=>{
-  const modes=TILES.map(t=>t.mode).sort();assert.deepEqual(modes,['cabinet','cpu','cup','daily','king','net','prac','settings','stats','surv','tour']);assert.deepEqual(TILES.slice(0,2).map(t=>t.mode),['cpu','net'],'the two ways to start a game are the first two tiles');
+  const modes=TILES.map(t=>t.mode).sort();assert.deepEqual(modes,['cabinet','challenge','cpu','cup','daily','keeper','net','prac','settings','stats','surv','tour']);assert.ok(!modes.includes('king'),'the penalty king lives in the stats page now');assert.deepEqual(TILES.slice(0,2).map(t=>t.mode),['cpu','net'],'the two ways to start a game are the first two tiles');
   for(const t of TILES){assert.ok(/[א-ת]/.test(t.he)&&/^[A-Z ]+$/.test(t.en),t.mode);const f=new URL(`assets/tiles/${t.img}.webp`,root);assert.ok(fs.statSync(f).size>5000&&fs.statSync(f).size<60000,t.img+' is real artwork, lightweight');assert.ok(SIZES[t.img])}
-  const html=tilesHtml(p=>'assets/'+p);assert.equal((html.match(/<button/g)||[]).length,11);assert.ok(!/<svg/.test(html),'no vector stand-ins: the tiles are the supplied pictures');assert.equal((html.match(/<img /g)||[]).length,11);assert.ok(html.includes('data-mode="surv"'),'survival is kept');
-  assert.ok(/aria-label="מול המחשב · VS COMPUTER"/.test(html));assert.ok(/aria-label="מול חבר ברשת · ONLINE MATCH"/.test(html));assert.ok(/aria-label="אימון · TRAINING"/.test(html));assert.ok(/aria-label="אתגר יומי · DAILY CHALLENGE"/.test(html));
+  const html=tilesHtml(p=>'assets/'+p);assert.equal((html.match(/<button/g)||[]).length,12);assert.ok(!/<svg/.test(html),'no vector stand-ins: the tiles are the supplied pictures');assert.equal((html.match(/<img /g)||[]).length,12);assert.ok(html.includes('data-mode="surv"'),'survival is kept');
+  assert.ok(/aria-label="מול המחשב · VS COMPUTER"/.test(html));assert.ok(/aria-label="מול חבר ברשת · ONLINE MATCH"/.test(html));assert.ok(/aria-label="אימון · TRAINING"/.test(html));assert.ok(/aria-label="אתגר יומי · DAILY CHALLENGE"/.test(html));assert.ok(/aria-label="מלך השוערים · KEEPER KING"/.test(html));assert.ok(/aria-label="האתגר · THE CHALLENGE"/.test(html));
 });
 test('the daily tiles turn green and shut when done today; the cabinet blinks while a prize waits; nothing else changes',()=>{
   const plain=tilesHtml(p=>'assets/'+p),st=tilesHtml(p=>'assets/'+p,{done:new Set(['daily','prac']),pulse:new Set(['cabinet'])});
@@ -53,7 +53,8 @@ test('the daily tiles turn green and shut when done today; the cabinet blinks wh
 });
 
 test('the tile art has transparent corners (it sits over a video) and the trophy sprite exists',()=>{
-  const buf=fs.readFileSync(new URL('assets/tiles/king.webp',root));assert.equal(buf.slice(0,4).toString(),'RIFF');assert.ok(buf.includes(Buffer.from('ALPH')),'an alpha channel');
+  for(const n of ['keeper','challenge','cpu','settings']){const buf=fs.readFileSync(new URL(`assets/tiles/${n}.webp`,root));assert.equal(buf.slice(0,4).toString(),'RIFF',n);assert.ok(buf.includes(Buffer.from('ALPH')),n+' has an alpha channel')}
+  assert.equal(fs.existsSync(new URL('assets/tiles/king.webp',root)),false,'the retired tile is not shipped');
   assert.ok(fs.statSync(new URL('assets/trophy-cup.webp',root)).size>5000);
 });
 
@@ -66,8 +67,8 @@ test('icons: no emoji in the interface code that draws the home, results, tree a
 test('an invitation: the league invitation is a tile of its own at the front, the duel invitation renames "online"; nothing else moves',()=>{
   const a=p=>'assets/'+p,plain=tilesHtml(a);
   const league=tilesHtml(a,{extra:[{mode:'cupjoin',img:'cup',he:'הצטרף לליגה',en:'JOIN THE LEAGUE'}]});
-  assert.equal((league.match(/<button/g)||[]).length,12);assert.ok(league.indexOf('data-mode="cupjoin"')<league.indexOf('data-mode="cpu"'),'the invitation comes first');assert.match(league,/aria-label="הצטרף לליגה · JOIN THE LEAGUE"/);
+  assert.equal((league.match(/<button/g)||[]).length,13);assert.ok(league.indexOf('data-mode="cupjoin"')<league.indexOf('data-mode="cpu"'),'the invitation comes first');assert.match(league,/aria-label="הצטרף לליגה · JOIN THE LEAGUE"/);
   const duel=tilesHtml(a,{rename:{net:{he:'הצטרף לדו־קרב',en:'JOIN THE DUEL'}}});
-  assert.equal((duel.match(/<button/g)||[]).length,11);assert.match(duel,/data-mode="net"[^>]*aria-label="הצטרף לדו־קרב · JOIN THE DUEL"|aria-label="הצטרף לדו־קרב · JOIN THE DUEL"[^>]*data-mode="net"/);assert.ok(!duel.includes('מול חבר ברשת'));
+  assert.equal((duel.match(/<button/g)||[]).length,12);assert.match(duel,/data-mode="net"[^>]*aria-label="הצטרף לדו־קרב · JOIN THE DUEL"|aria-label="הצטרף לדו־קרב · JOIN THE DUEL"[^>]*data-mode="net"/);assert.ok(!duel.includes('מול חבר ברשת'));
   assert.ok(plain.includes('מול חבר ברשת'));
 });

@@ -123,7 +123,7 @@ export function startApp(root,{audio,haptics=null}){
   const tileState=()=>{const key=dayKey(),done=new Set();if(dailyDone(S.stats,key))done.add('daily');return {done,pulse:new Set(cab.pending().length?['cabinet']:[])}};
   const netCtx=()=>({rules:RULES_VERSION,cat:getCatalog().version});
   const netResume=()=>{const rs=resumable(store.get(SK('netSession'),null),store.get(SK('netLobby'),null),Date.now(),netCtx());return rs&&(rs.kind==='lobby'||clubById(rs.team))?rs:null};
-  function intro(){S.mode=null;const rs=netResume();
+  function intro(){S.mode=null;S.via=null;const rs=netResume();
     /* the invitation decides what the front card is; "against the computer" and "online" are cards of the ring like all the others */
     const primary=S.cupInvite?'cupjoin':S.invite?'net':S.watchInvite?'watch':'cpu';
     const st=tileState();
@@ -142,7 +142,9 @@ export function startApp(root,{audio,haptics=null}){
       const born=dayKey(),midnight=()=>{if(!document.hidden&&screen==='intro'&&dayKey()!==born)intro()};document.addEventListener('visibilitychange',midnight);   /* a new day: the daily tiles open again */
       const choose=mode=>{if(input)setName(input.value);if((mode==='cup'||mode==='cupjoin')&&!S.name){toast('כתוב את שמך כדי להצטרף לליגה');input&&input.focus();return}
         if(mode==='daily'&&dailyDone(S.stats,dayKey()))return toast('האתגר היומי הושלם. חוזרים מחר');
-        if(S.name&&['cpu','net','cup','cupjoin','daily','prac','surv','tour','king'].includes(mode))S.nameChosen=true;S.mode=mode;if(mode==='watch')return watch.start(S.watchInvite);if(mode==='stats')return statsScreen();if(mode==='cabinet')return cab.screen();if(mode==='settings')return settings.screen();if(mode==='king')return cup.kingScreen(intro);if(mode==='cup')return cup.home();if(mode==='cupjoin')return cup.register(S.cupInvite);if(mode==='daily')return daily();if(mode==='prac')return train.hub();pickMine()};
+        if(S.name&&['cpu','net','cup','cupjoin','daily','prac','surv','tour','keeper','challenge'].includes(mode))S.nameChosen=true;S.mode=mode;
+        if(mode==='keeper'||mode==='challenge'){S.via='home';S.mode=mode==='keeper'?'keep':'scn';return pickMine()}   /* straight to the goalkeeper, or to the challenge: the same screens as in the training hub */
+        if(mode==='watch')return watch.start(S.watchInvite);if(mode==='stats')return statsScreen();if(mode==='cabinet')return cab.screen();if(mode==='settings')return settings.screen();if(mode==='cup')return cup.home();if(mode==='cupjoin')return cup.register(S.cupInvite);if(mode==='daily')return daily();if(mode==='prac')return train.hub();pickMine()};
       el.querySelector('form.profile')?.addEventListener('submit',e=>{e.preventDefault();choose(primary)});   /* the keyboard's "done" starts the main action */
       let first=true;const ring=mountRing(el.querySelector('.ring'),{start:startMode,onOpen:choose,onTurn:m=>{if(first){first=false;return}store.set('homeTile',m)},reduced:!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)});
       if(debug)window.__ring=ring;
@@ -165,7 +167,7 @@ export function startApp(root,{audio,haptics=null}){
           if(b.dataset.country){P.country=b.dataset.country;const c=cat.countries.find(x=>x.id===P.country);P.league=c.leagues.length===1?c.leagues[0].id:null;paint()}
           else if(b.dataset.league){P.league=b.dataset.league;paint()}else if(b.dataset.club)done(b.dataset.club)})})};
     paint()}
-  function pickMine(){picker({title:'הקבוצה שלך',note:S.mode==='net'?'כל צד בוחר קבוצה משלו':'',back:['prac','keep','scn'].includes(S.mode)?train.hub:intro,done:id=>{S.my=id;store.set('club',id);S.mode==='net'?lobby():S.mode==='tour'?tournament():S.mode==='surv'?survival():S.mode==='prac'?practice():S.mode==='keep'?train.keeper():S.mode==='scn'?train.scenarios():opponent()}})}
+  function pickMine(){picker({title:'הקבוצה שלך',note:S.mode==='net'?'כל צד בוחר קבוצה משלו':'',back:['prac','keep','scn'].includes(S.mode)&&S.via!=='home'?train.hub:intro,done:id=>{S.my=id;store.set('club',id);S.mode==='net'?lobby():S.mode==='tour'?tournament():S.mode==='surv'?survival():S.mode==='prac'?practice():S.mode==='keep'?train.keeper():S.mode==='scn'?train.scenarios():opponent()}})}
 
   /* ---------- 5: the opponent (computer) ---------- */
   function opponent(){const my=clubById(S.my);if(!my)return pickMine();
@@ -236,10 +238,11 @@ export function startApp(root,{audio,haptics=null}){
     const row=(k,v)=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`;
     show('stats',top('הסטטיסטיקה שלי',true,'נשמרת בטלפון הזה בלבד')+`<main class="body"><button type="button" class="btn big wrapbtn" id="wrapped"><span>הסיכום שלך 2026</span></button><div class="card statlist">
       ${row('דו־קרבים',st.played)}${row('ניצחונות',st.wins+' · '+pct(st.wins,st.played))}${row('רצף ניצחונות / שיא',st.streak+' / '+st.bestStreak)}
-      ${row('בעיטות / שערים',st.shots+' / '+st.goals+' · '+pct(st.goals,st.shots))}${row('הצלות כששמרת',st.saves+' מתוך '+st.faced)}${row('מצב שוער: שיא הצלות',st.keepRuns?st.keepBest+' מתוך 10':'עוד לא שמרת')}${row('תרחישים: כוכבים',scnStars(st)+' מתוך '+MAX_STARS)}
+      ${row('בעיטות / שערים',st.shots+' / '+st.goals+' · '+pct(st.goals,st.shots))}${row('הצלות כששמרת',st.saves+' מתוך '+st.faced)}${row('מלך השוערים: שיא הצלות',st.keepRuns?st.keepBest+' מתוך 10':'עוד לא שמרת')}${row('האתגר: כוכבים',scnStars(st)+' מתוך '+MAX_STARS)}
       ${row('הימורי חברים: זכיות / הפסדים',st.betsWon+' / '+st.betsLost)}${row('שיא הישרדות',st.survBest+' שערים')}${row('טורנירים: זכיות / ניסיונות',st.tourWins+' / '+st.tourPlayed)}
       ${row('אתגר יומי: רצף ימים / שיא',D.streak+' / '+D.best+' מתוך '+DAILY_KICKS)}${row('תרגול יומי: רצף ימים / שיא',st.prac.streak+' / '+st.prac.bestStreak)}${row('תרגול: דיוק / שיא',st.pracKicks?pct(st.pracPoints,st.pracKicks*3)+' / '+st.pracBest+' מתוך '+MAX_POINTS:'עוד לא התאמנת')}</div>
-      <button type="button" class="link" id="reset">איפוס הסטטיסטיקה</button></main>`,el=>{el.querySelector('[data-back]').onclick=intro;el.querySelector('#wrapped').onclick=wrapped.screen;
+      <button type="button" class="btn big alt" id="king">👑 מלך הפנדלים</button>
+      <button type="button" class="link" id="reset">איפוס הסטטיסטיקה</button></main>`,el=>{el.querySelector('[data-back]').onclick=intro;el.querySelector('#wrapped').onclick=wrapped.screen;el.querySelector('#king').onclick=()=>cup.kingScreen(statsScreen);
       el.querySelector('#reset').onclick=()=>{const b=el.querySelector('#reset');if(b.dataset.sure){S.stats=parseStats(null);saveStats();cab.reset();statsScreen()}else{b.dataset.sure='1';b.textContent='ללחוץ שוב כדי למחוק הכול';}}})}
   /* a cup: quarter-final, semi-final, final. Win the shoot-out to go on, lose and you are out. */
   /* the cup against the computer: sixteen clubs in a World-Cup tree, four wins from the round of 16 to the final. Nothing is shown in

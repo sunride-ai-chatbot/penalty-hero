@@ -22,12 +22,14 @@ export function trainFeature(C){
     catch(e){toast('לא הצלחנו לטעון את הסגלים. בדקו את החיבור.');return null}}
 
   /* ---------- the hub ---------- */
-  function hub(){S.mode='prac';const st=S.stats,doneToday=practiceDone(st,dayKey());
+  /** the two ways in to the goalkeeper and the challenge: from the training hub, or from their own cards on the home ring; "back" goes where it came from */
+  const leave=()=>S.via==='home'?intro():hub();
+  function hub(){S.mode='prac';S.via='hub';const st=S.stats,doneToday=practiceDone(st,dayKey());
     const card=(go,icon,title,sub,state,off=false)=>`<button type="button" class="tcard" data-go="${go}"${off?' aria-disabled="true"':''}><span class="ico">${ic(icon,{size:32})}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${state?`<span class="st">${state}</span>`:''}</button>`;
     show('train',top('אימון',true,'שלוש דרכים להשתפר')+`<main class="body"><div class="tcards">
       ${card('prac','target','תרגול יומי','בעיטות למטרה בשער. סבב אחד ביום',doneToday?`${ic('check',{size:16})} הושלם היום`:`רצף: ${st.prac.streak}`,doneToday)}
-      ${card('keep','ball','מצב שוער',`${KEEP_KICKS} בעיטות של המחשב ואתה בשער. הסקאוט מגלה מה הם אוהבים`,st.keepRuns?`שיא: ${st.keepBest}`:'חדש')}
-      ${card('scn','flame','תרחישים',`${SCENARIOS.length} מצבים עם שלושה כוכבים: מזג אוויר, הכרעות ושוער ענק`,`★ ${scnStars(st)}/${MAX_STARS}`)}
+      ${card('keep','ball','מלך השוערים',`${KEEP_KICKS} בעיטות של המחשב ואתה בשער. הסקאוט מגלה מה הם אוהבים`,st.keepRuns?`שיא: ${st.keepBest}`:'חדש')}
+      ${card('scn','flame','האתגר',`${SCENARIOS.length} אתגרים עם שלושה כוכבים: מזג אוויר, הכרעות ושוער ענק`,`★ ${scnStars(st)}/${MAX_STARS}`)}
       </div></main>`,el=>{el.querySelector('[data-back]').onclick=intro;
       el.querySelector('.tcards').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const go=b.dataset.go;
         if(go==='prac'&&b.getAttribute('aria-disabled')==='true')return toast('התרגול היומי הושלם. חוזרים מחר');
@@ -35,24 +37,24 @@ export function trainFeature(C){
 
   /* ---------- goalkeeper mode ---------- */
   function keeper(){const my=clubById(S.my);if(!my)return pickMine();S.mode='keep';const st=S.stats;
-    show('keep',top('מצב שוער',true)+`<main class="body center"><div class="vs-one">${crestOf(my)}<strong>${esc(my.name)}</strong></div>
+    show('keep',top('מלך השוערים',true)+`<main class="body center"><div class="vs-one">${crestOf(my)}<strong>${esc(my.name)}</strong></div>
       <div class="card"><p class="big">${st.keepRuns?`השיא שלך: <b>${st.keepBest}</b> הצלות מתוך ${KEEP_KICKS}`:'עוד לא שמרת'}</p>
       <p class="note">המחשב בועט ${KEEP_KICKS} בעיטות ואתה בשער. לפני כל בעיטה גוררים את העיגול למקום שבו השוער יזנק ומשחררים.</p>
       <p class="note">הסקאוט אומר לאיזו פינה הבועט אוהב לכוון. הוא פונה לשם ברוב הבעיטות, אבל לא בכולן. כל הצלה היא נקודה. שלוש הצלות ומעלה זה סבב טוב.</p>
       <button type="button" class="btn big" id="go">התחל</button></div></main>`,el=>{
-      el.querySelector('[data-back]').onclick=hub;
+      el.querySelector('[data-back]').onclick=leave;
       el.querySelector('#go').onclick=async()=>{const b=el.querySelector('#go');b.disabled=true;b.textContent='טוען…';const sq=await squads();if(!sq){b.disabled=false;b.textContent='התחל';return}if(S.mode!=='keep')return;
         const A=tuned(sq.A,{shot:ME.shot,keep:ME.keep}),B=tuned(sq.B,KEEP_THEM);
-        game({sides:{a:A,b:B},me:'a',first:'b',exit:hub,wx:weatherOf('clear'),runner:({arena,audio,hud,signal,wx})=>runKeeper({arena,audio,sides:{a:A,b:B},hud,signal,n:KEEP_KICKS,wx}),custom:{end(res){
+        game({sides:{a:A,b:B},me:'a',first:'b',exit:leave,wx:weatherOf('clear'),runner:({arena,audio,hud,signal,wx})=>runKeeper({arena,audio,sides:{a:A,b:B},hud,signal,n:KEEP_KICKS,wx}),custom:{end(res){
           const record=recordKeeper(S.stats,res)&&res.saves>0;saveStats();const row=res.marks.map(v=>v===1?'🟩':v===2?'🟨':'⬛').join('');
-          return {good:res.saves>=3,title:res.saves?`${res.saves} הצלות מתוך ${res.kicks}`:'בלי הצלות הפעם',lines:[row,record?'שיא חדש!':`השיא שלך: ${S.stats.keepBest}`,'🟩 הצלה · 🟨 החטיא לבד · ⬛ שער'],buttons:[['again','עוד סבב',keeper],['home','יציאה',hub,'ghost']]}}}})}})}
+          return {good:res.saves>=3,title:res.saves?`${res.saves} הצלות מתוך ${res.kicks}`:'בלי הצלות הפעם',lines:[row,record?'שיא חדש!':`השיא שלך: ${S.stats.keepBest}`,'🟩 הצלה · 🟨 החטיא לבד · ⬛ שער'],buttons:[['again','עוד סבב',keeper],['home','יציאה',leave,'ghost']]}}}})}})}
 
   /* ---------- the scenarios ---------- */
   function scenarios(){const my=clubById(S.my);if(!my)return pickMine();S.mode='scn';const st=S.stats;let n=0;
     const chapter=c=>`<section class="chapter"><h2>${esc(c.name)}<small>${esc(c.sub)}</small></h2><div class="lvls">${inChapter(c.id).map(s=>{n++;const k=st.scn[s.id]||0;
       return `<button type="button" class="lvl${k?' got':''}${k===3?' full':''}" data-id="${s.id}"><b class="n">${n}</b><span class="t">${esc(s.title)}</span>${starsHtml(k)}</button>`}).join('')}</div></section>`;
-    show('scn',top('תרחישים',true,`${scnStars(st)} מתוך ${MAX_STARS} כוכבים`)+`<main class="body">${CHAPTERS.map(chapter).join('')}</main>`,el=>{
-      el.querySelector('[data-back]').onclick=hub;
+    show('scn',top('האתגר',true,`${scnStars(st)} מתוך ${MAX_STARS} כוכבים`)+`<main class="body">${CHAPTERS.map(chapter).join('')}</main>`,el=>{
+      el.querySelector('[data-back]').onclick=leave;
       el.querySelector('.body').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)brief(b.dataset.id)})})}
 
   function brief(id){const s=byId(id);if(!s)return scenarios();const k=S.stats.scn[s.id]||0,next=SCENARIOS[SCENARIOS.indexOf(s)+1];
@@ -61,7 +63,7 @@ export function trainFeature(C){
       <p class="sit"><small>המצב</small><strong>${esc(situationLine(s))}</strong></p>
       <p class="sit wx" data-id="${esc(s.wx)}"><small>תנאים</small><strong>${esc(conditionLine(s))}</strong></p>
       <ol class="rules" aria-label="איך מקבלים כוכבים">${starsText(s).map(r=>`<li>${starsHtml(r.stars)}<span>${esc(r.text)}</span></li>`).join('')}</ol>
-      <p class="note">${k?`הכוכבים שלך כאן: ${starsHtml(k)}`:'עוד לא שיחקת בתרחיש הזה'}${s.kind==='keep'?' · הסקאוט מגלה לאיזו פינה כל בועט אוהב לכוון':''}</p>
+      <p class="note">${k?`הכוכבים שלך כאן: ${starsHtml(k)}`:'עוד לא שיחקת באתגר הזה'}${s.kind==='keep'?' · הסקאוט מגלה לאיזו פינה כל בועט אוהב לכוון':''}</p>
       <button type="button" class="btn big" id="go">התחל</button></div></main>`,el=>{
       el.querySelector('[data-back]').onclick=scenarios;
       el.querySelector('#go').onclick=async()=>{const b=el.querySelector('#go');b.disabled=true;b.textContent='טוען…';const ok=await play(s);if(!ok){b.disabled=false;b.textContent='התחל'}}})}
@@ -82,7 +84,7 @@ export function trainFeature(C){
       const lines=[starsHtml(stars,'big'),esc(detail)];
       if(rec.gained)lines.push(rec.first?`זכית ב־${rec.gained===1?'כוכב':rec.gained+' כוכבים'}`:`עוד ${rec.gained===1?'כוכב':rec.gained+' כוכבים'} לשיא שלך`);
       if(stars<3)lines.push('הכוכב הבא: '+esc(starsText(s)[stars].text));
-      return {good:stars>0,title:stars?'עברת את התרחיש':'לא הפעם',lines,buttons:[['again','עוד ניסיון',()=>play(s)],...(stars>0&&next?[['next','התרחיש הבא',()=>brief(next.id),'alt']]:[]),['home','רשימת התרחישים',scenarios,'ghost']]}}}});
+      return {good:stars>0,title:stars?'עברת את האתגר':'לא הפעם',lines,buttons:[['again','עוד ניסיון',()=>play(s)],...(stars>0&&next?[['next','האתגר הבא',()=>brief(next.id),'alt']]:[]),['home','רשימת האתגרים',scenarios,'ghost']]}}}});
     return true}
 
   return {hub,keeper,scenarios,brief};

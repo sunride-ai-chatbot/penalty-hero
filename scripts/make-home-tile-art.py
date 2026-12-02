@@ -1,4 +1,5 @@
-# Builds assets/tiles/cpu.webp and net.webp (the gold gamepad and globe) from the frame and dark leather of settings.webp. Needs numpy, opencv and Pillow.
+# Builds assets/tiles/cpu.webp, net.webp, keeper.webp and challenge.webp (the gold gamepad, globe, crowned glove and three stars on a banner) from the frame and
+# dark leather of settings.webp. Needs numpy, opencv and Pillow.  python3 make-home-tile-art.py [cpu net keeper challenge]   (OUT=/tmp/x/ to write elsewhere)
 import numpy as np,cv2
 from PIL import Image
 import os
@@ -72,6 +73,78 @@ def globe():
     gap=cv2.dilate(ring*front,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(int(p(9))|1,int(p(9))|1)))   # where the near half lies on the globe
     mask=mask*(1-np.clip(gap,0,1)*np.clip(disc,0,1))
     return [(ring,behind),(mask,None),(ring,front)]
+def blobify(m,r=5):
+    """round the corners of a hard-edged shape (blur, then threshold): the same trick the gamepad uses"""
+    return (cv2.GaussianBlur(m,(0,0),r)>.5).astype(np.float32)
+def keeper():
+    """a goalkeeper's glove, palm to us, with a crown above the fingers: the king of the goalkeepers"""
+    W,H=405*S,300*S;u=S*.52                      # one unit in pixels
+    ox,oy=W/2-22*u,366                           # the palm's centre line (the thumb makes the glove lean right, so it is shifted back); 362 centres crown-to-cuff in the hero zone
+    X=lambda x:int(round(ox+x*u));Y=lambda y:int(round(oy+y*u));Rr=lambda r:max(1,int(round(r*u)))
+    def rrect(m,x0,y0,x1,y1,r,v=1):
+        cv2.rectangle(m,(X(x0)+Rr(r),Y(y0)),(X(x1)-Rr(r),Y(y1)),v,-1);cv2.rectangle(m,(X(x0),Y(y0)+Rr(r)),(X(x1),Y(y1)-Rr(r)),v,-1)
+        for cx_,cy_ in ((x0+r,y0+r),(x1-r,y0+r),(x0+r,y1-r),(x1-r,y1-r)):cv2.circle(m,(X(cx_),Y(cy_)),Rr(r),v,-1,cv2.LINE_AA)
+    g=np.zeros((H,W),np.float32)
+    rrect(g,-100,-10,100,122,34)                                    # palm
+    for cxf,top in ((-75,-70),(-25,-106),(25,-118),(75,-100)):      # four fingers, the middle ones tallest
+        rrect(g,cxf-21,top,cxf+21,14,21)
+    cv2.line(g,(X(104),Y(84)),(X(146),Y(14)),1,Rr(44),cv2.LINE_AA);cv2.circle(g,(X(146),Y(14)),Rr(22),1,-1,cv2.LINE_AA)   # the thumb
+    rrect(g,-86,132,86,172,14)                                      # the cuff
+    g=blobify(g,Rr(2.5))
+    cut=np.zeros_like(g)
+    cv2.line(cut,(X(-98),Y(-6)),(X(100),Y(-6)),1,Rr(5),cv2.LINE_AA)  # where the fingers meet the palm
+    for cxf,top in ((-25,-106),(25,-118),(75,-100),(-75,-70)):       # the joint of each finger
+        y=top+52;cv2.line(cut,(X(cxf-20),Y(y)),(X(cxf+20),Y(y)),1,Rr(4),cv2.LINE_AA)
+    ball=np.zeros_like(g);cv2.circle(ball,(X(0),Y(62)),Rr(40),1,-1,cv2.LINE_AA);ball2=np.zeros_like(g);cv2.circle(ball2,(X(0),Y(62)),Rr(33),1,-1,cv2.LINE_AA)
+    pent=np.zeros_like(g);cv2.fillPoly(pent,[np.array([[X(16*np.cos(np.deg2rad(-90+k*72))),Y(62+16*np.sin(np.deg2rad(-90+k*72)))] for k in range(5)],np.int32)],1,cv2.LINE_AA)
+    cut=np.clip(cut+np.clip(ball-ball2,0,1)+pent,0,1)                # a ball in the palm: a groove round it and its centre patch
+    cv2.line(cut,(X(-90),Y(126)),(X(90),Y(126)),1,Rr(6),cv2.LINE_AA)  # the gap above the cuff
+    cv2.line(cut,(X(-30),Y(152)),(X(30),Y(152)),1,Rr(5),cv2.LINE_AA)  # the strap
+    glove=np.clip(g*(1-np.clip(cut,0,1)),0,1)
+    c=np.zeros_like(g)
+    pts=np.array([[-80,-128],[-80,-200],[-40,-170],[0,-214],[40,-170],[80,-200],[80,-128]],np.float32)
+    cv2.fillPoly(c,[np.array([[X(x),Y(y)] for x,y in pts],np.int32)],1,cv2.LINE_AA)
+    for x,y in ((-80,-204),(0,-220),(80,-204)):cv2.circle(c,(X(x),Y(y)),Rr(11),1,-1,cv2.LINE_AA)
+    c=blobify(c,Rr(2.2));ccut=np.zeros_like(c)
+    cv2.line(ccut,(X(-90),Y(-158)),(X(90),Y(-158)),1,Rr(4.5),cv2.LINE_AA)
+    for x in (-40,0,40):cv2.circle(ccut,(X(x),Y(-143)),Rr(7.5),1,-1,cv2.LINE_AA)
+    crown=np.clip(c*(1-np.clip(ccut,0,1)),0,1)
+    return [glove,crown]
+def star_poly(cx,cy,R,rot=0.0,ratio=.5):
+    pts=[]
+    for k in range(10):
+        r=R if k%2==0 else R*ratio;a=np.deg2rad(rot-90+k*36);pts.append((cx+r*np.cos(a),cy+r*np.sin(a)))
+    return pts
+def challenge():
+    """three stars over a banner: the stars of the scenarios, kept"""
+    W,H=405*S,300*S;u=S*.76
+    ox,oy=W/2,334
+    X=lambda x:int(round(ox+x*u));Y=lambda y:int(round(oy+y*u));Rr=lambda r:max(1,int(round(r*u)))
+    st=np.zeros((H,W),np.float32)
+    for cx_,cy_,R,rot in ((-122,-4,56,-14),(122,-4,56,14),(0,-44,82,0)):
+        cv2.fillPoly(st,[np.array([[X(x),Y(y)] for x,y in star_poly(cx_,cy_,R,rot)],np.int32)],1,cv2.LINE_AA)
+    st=blobify(st,Rr(3.2))
+    gap=np.zeros_like(st)
+    cv2.fillPoly(gap,[np.array([[X(x),Y(y)] for x,y in star_poly(0,-44,82,0)],np.int32)],1,cv2.LINE_AA)
+    gap=cv2.dilate(gap,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(Rr(9)|1,Rr(9)|1)))
+    side=np.clip(st*(1-gap),0,1)                                     # the small stars stay clear of the big one
+    big=np.zeros_like(st);cv2.fillPoly(big,[np.array([[X(x),Y(y)] for x,y in star_poly(0,-44,82,0)],np.int32)],1,cv2.LINE_AA);big=blobify(big,Rr(3.2))
+    inner=np.zeros_like(st);cv2.fillPoly(inner,[np.array([[X(x),Y(y)] for x,y in star_poly(0,-44,50,0)],np.int32)],1,cv2.LINE_AA);inner=blobify(inner,Rr(2))
+    ring=np.clip(cv2.dilate(inner,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(Rr(5)|1,Rr(5)|1)))-inner,0,1)
+    big=np.clip(big*(1-ring),0,1)                                    # a groove inside the big star
+    b=np.zeros_like(st)
+    body=np.array([[-158,76],[-116,76],[-116,70],[116,70],[116,76],[158,76],[134,104],[158,132],[116,132],[116,126],[-116,126],[-116,132],[-158,132],[-134,104]],np.float32)
+    cv2.fillPoly(b,[np.array([[X(x),Y(y)] for x,y in body],np.int32)],1,cv2.LINE_AA);b=blobify(b,Rr(2.2))
+    bcut=np.zeros_like(b)
+    for y in (84,118):cv2.line(bcut,(X(-104),Y(y)),(X(104),Y(y)),1,Rr(3.5),cv2.LINE_AA)
+    for sx in (-1,1):cv2.line(bcut,(X(sx*116),Y(70)),(X(sx*116),Y(132)),1,Rr(6),cv2.LINE_AA)
+    med=np.zeros_like(st);cv2.circle(med,(X(0),Y(101)),Rr(40),1,-1,cv2.LINE_AA)
+    around=cv2.dilate(med,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(Rr(15)|1,Rr(15)|1)))
+    banner=np.clip(b*(1-np.clip(bcut,0,1))*(1-around),0,1)
+    m2=np.zeros_like(st);cv2.circle(m2,(X(0),Y(101)),Rr(31),1,-1,cv2.LINE_AA);m3=np.zeros_like(st);cv2.circle(m3,(X(0),Y(101)),Rr(25),1,-1,cv2.LINE_AA)
+    pn=np.zeros_like(st);cv2.fillPoly(pn,[np.array([[X(13*np.cos(np.deg2rad(-90+k*72))),Y(101+13*np.sin(np.deg2rad(-90+k*72)))] for k in range(5)],np.int32)],1,cv2.LINE_AA)
+    medal=np.clip(med*(1-np.clip(m2-m3,0,1))*(1-pn),0,1)           # a medallion over the ribbon, with a ball's centre patch
+    return [banner,side,big,medal]
 def tile(name,accent,icon_fn):
     base=np.asarray(Image.open(R+'settings.webp').convert('RGBA')).copy();h,w=base.shape[:2]
     rgb=cv2.cvtColor(base[...,:3],cv2.COLOR_RGB2BGR)
@@ -119,10 +192,12 @@ def tile(name,accent,icon_fn):
     keep=cv2.GaussianBlur(keep,(0,0),2);orig=base.astype(np.float32)
     f=final.astype(np.float32);f[...,:3]=orig[...,:3]*keep[...,None]+f[...,:3]*(1-keep[...,None]);f[...,3]=orig[...,3]
     Image.fromarray(np.clip(f,0,255).astype(np.uint8),'RGBA').save(OUT+name+'.webp',quality=90,method=6,lossless=False)
-tile('cpu',(150,24,40),gamepad)
-tile('net',(20,90,150),globe)
+ALL={'cpu':((150,24,40),gamepad),'net':((20,90,150),globe),'keeper':((22,120,64),keeper),'challenge':((200,96,16),challenge)}
+import sys
+names=sys.argv[1:] or list(ALL)
+for n in names:tile(n,*ALL[n])
 # preview with neighbours
-ims=[Image.open((OUT if f in('cpu','net') else R)+f+'.webp').convert('RGB') for f in ['cpu','net','settings','prac']]
+ims=[Image.open((OUT if f in names else R)+f+'.webp').convert('RGB') for f in (names+['settings','prac'])[:4]]
 m=Image.new('RGB',(820,740))
 for k,i in enumerate(ims):m.paste(i.resize((400,int(400*i.height/i.width))),((k%2)*410,(k//2)*370))
 m.save('/tmp/home-tiles-preview.png')

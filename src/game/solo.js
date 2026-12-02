@@ -63,7 +63,7 @@ export async function runPractice({arena,audio,sides,hud,signal,seed=Math.floor(
 
 
 /** Scenario series: n kicks of mine in the scenario's conditions, against a keeper whose skill is fixed. From kick `hard` on the marker runs faster. Returns {goals, marks, kicks}. */
-export async function runSeries({arena,audio,sides,hud,signal,seed='sc:'+Math.floor(Math.random()*2**32).toString(16),n,label='תרחיש',hard=null,wx=null}){
+export async function runSeries({arena,audio,sides,hud,signal,seed='sc:'+Math.floor(Math.random()*2**32).toString(16),n,label='אתגר',hard=null,wx=null}){
   arena.weather&&arena.weather(wx);const A=sides.a,B=sides.b,diveRng=makeRng(seed+':d'),marks=[];let goals=0;hud.solo({marks,best:0,label,total:n});
   for(let i=0;i<n;i++){const taker=A.order[i%A.order.length],keeper=B.keeper;
     const r=await soloKick({arena,audio,hud,T:A,G:B,taker,keeper,n:i,seed:seed+':'+i,diveRng,pressure:hard!==null&&i>=hard?1:0,signal,wx,fake:{kicks:{a:[],b:[]},log:[],winner:null,first:'a'}});

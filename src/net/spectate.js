@@ -5,13 +5,14 @@
 //   c / r            the players' commitments and reveals of the kick in progress (a reveal is checked against its commitment when that was seen)
 // The host answers `watch` with `log`, so a watcher who comes in the middle of the shoot-out catches up at once.
 import {PROTOCOL,sha256,encodeChoice,validChoice,EMOJIS,cleanEmoji} from './protocol.js';
+import {cleanBet} from '../core/bet.js';
 export {EMOJIS,cleanEmoji};
 const randomId=()=>{const a=new Uint8Array(6);globalThis.crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('')};
 export const WATCH_MSG={none:'המשחק עוד לא התחיל, או שכבר נגמר.',silent:'המשחק נקטע: אין יותר הודעות מהשחקנים.',service:'שירות המשחק ברשת לא זמין כרגע.'};
 
 /**
  * connect  a transport function; code  the match room
- * on       {info({a,b,first,w,n}), fail(message), emoji(e), state(s)}
+ * on       {info({a,b,first,w,n,bet}), fail(message), emoji(e), state(s)}
  * Returns  {kick(k) -> Promise<{kick,dive,seed}>, emoji(e) -> boolean, state, info, close()}
  */
 export function createSpectator({connect,code,on={},timers={},now=()=>Date.now()}){
@@ -23,8 +24,8 @@ export function createSpectator({connect,code,on={},timers={},now=()=>Date.now()
   const fail=message=>{if(closed)return;close();try{on.fail&&on.fail(message)}catch(e){console.error(e)}};
   function close(){if(closed)return;closed=true;clearInterval(iv);try{ch&&ch.close()}catch(e){}ch=null;for(const w of waiters.values())w.reject(new Error('closed'));waiters.clear()}
   const kickerOf=k=>k%2===0?info.first:(info.first==='a'?'b':'a');
-  function know({n,f,g,a,b,first,w,salt}){if(!a||!b||!f||!g||typeof salt!=='string')return;if(info&&info.n>=n)return;
-    info={n,host:f,guest:g,a,b,first:first==='b'?'b':'a',w:String(w||'clear').slice(0,12),salt};done.clear();revs.clear();setState('watching');try{on.info&&on.info({a,b,first:info.first,w:info.w,n})}catch(e){console.error(e)}}
+  function know({n,f,g,a,b,first,w,salt,bet}){if(!a||!b||!f||!g||typeof salt!=='string')return;if(info&&info.n>=n)return;
+    info={n,host:f,guest:g,a,b,first:first==='b'?'b':'a',w:String(w||'clear').slice(0,12),salt,bet:cleanBet(bet)};done.clear();revs.clear();setState('watching');try{on.info&&on.info({a,b,first:info.first,w:info.w,n,bet:info.bet})}catch(e){console.error(e)}}
   /** a kick is settled when both reveals are in: the same seed as on the players' phones */
   async function settle(k){if(!info||done.has(k))return;const rk=revs.get(info.n+':'+k+':'+info.host),rg=revs.get(info.n+':'+k+':'+info.guest);if(!rk||!rg)return;
     const kickerIsHost=kickerOf(k)==='a',K=kickerIsHost?rk:rg,G=kickerIsHost?rg:rk;
@@ -33,8 +34,8 @@ export function createSpectator({connect,code,on={},timers={},now=()=>Date.now()
     const out={kick:K.choice,dive:G.choice.d,seed};done.set(k,out);const w=waiters.get(k);if(w){waiters.delete(k);w.resolve(out)}}
   async function onMessage(m){if(closed||!m||typeof m!=='object'||m.v!==PROTOCOL||typeof m.f!=='string'||m.f===id)return;
     if(m.t==='emo'){const e=cleanEmoji(m.e);if(e)try{on.emoji&&on.emoji(e,m.f)}catch(x){}return}
-    if(m.t==='start'&&m.a&&m.b){lastHeard=now();know({n:+m.n,f:m.f,g:m.to,a:m.a,b:m.b,first:m.first,w:m.w,salt:m.salt});return}
-    if(m.t==='log'){lastHeard=now();know({n:+m.n,f:m.f,g:m.g,a:m.a,b:m.b,first:m.first,w:m.w,salt:m.salt});
+    if(m.t==='start'&&m.a&&m.b){lastHeard=now();know({n:+m.n,f:m.f,g:m.to,a:m.a,b:m.b,first:m.first,w:m.w,salt:m.salt,bet:m.bet});return}
+    if(m.t==='log'){lastHeard=now();know({n:+m.n,f:m.f,g:m.g,a:m.a,b:m.b,first:m.first,w:m.w,salt:m.salt,bet:m.bet});
       if(info&&+m.n===info.n&&Array.isArray(m.kicks))for(const x of m.kicks){if(!x||!Number.isInteger(x.k)||done.has(x.k)||typeof x.kn!=='string'||typeof x.gn!=='string')continue;
         const kickerIsHost=kickerOf(x.k)==='a';const [hc,gc]=kickerIsHost?[x.kc,x.gc]:[x.gc,x.kc],[hn,gn]=kickerIsHost?[x.kn,x.gn]:[x.gn,x.kn];
         revs.set(info.n+':'+x.k+':'+info.host,{choice:hc,nonce:hn});revs.set(info.n+':'+x.k+':'+info.guest,{choice:gc,nonce:gn});await settle(x.k)}

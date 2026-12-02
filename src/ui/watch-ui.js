@@ -4,6 +4,7 @@ import {createSpectator} from '../net/spectate.js';
 import {MSG} from '../net/protocol.js';
 import {runWatch} from '../game/match.js';
 import {weatherOf} from '../core/weather.js';
+import {betLine} from '../core/bet.js';
 
 export function watchFeature(C){
   const {S,show,top,esc,toast,clubById,loadSquad,buildSide,cleanName,game,intro,getTransport,forgetLink}=C;
@@ -17,12 +18,12 @@ export function watchFeature(C){
     const t=await getTransport();if(!t.available){return waiting(code,'','משחק ברשת לא מוגדר בגרסה הזו, אז אי אפשר לצפות.')}
     let started=false;const emo={show:null,send:e=>!!spec&&spec.emoji(e)};
     const mine=createSpectator({connect:t.connect,code,on:{emoji:e=>emo.show?.(e),fail:message=>{if(spec!==mine||started)return;waiting(code,'',message)},
-      info:async({a,b,first,w})=>{if(started||spec!==mine)return;started=true;
+      info:async({a,b,first,w,bet})=>{if(started||spec!==mine)return;started=true;
         try{const [ca,cb]=[clubById(a.team),clubById(b.team)];if(!ca||!cb)throw new Error('club');const [sa,sb]=await Promise.all([loadSquad(ca.id),loadSquad(cb.id)]);if(spec!==mine)return;
           const A=buildSide(ca,sa,{participant:cleanName(a.name)||'שחקן'}),B=buildSide(cb,sb,{twin:cb.id===ca.id,participant:cleanName(b.name)||'שחקן'}),sides={a:A,b:B};
-          game({sides,me:'a',first,watch:true,wx:weatherOf(w,true),emo,exit:leave,
+          game({sides,me:'a',first,watch:true,bet,wx:weatherOf(w,true),emo,exit:leave,
             runner:({arena,audio,hud,signal,wx})=>runWatch({arena,audio,sides,first,spec:mine,hud,signal,wx}),
-            custom:{end:res=>({good:true,title:'הדו־קרב נגמר',lines:[`${esc(A.participant)} ${res.score.a} : ${res.score.b} ${esc(B.participant)}`,`המנצח: ${esc(res.winner==='a'?A.participant:B.participant)}`],
+            custom:{end:res=>({good:true,title:'הדו־קרב נגמר',lines:[`${esc(A.participant)} ${res.score.a} : ${res.score.b} ${esc(B.participant)}`,`המנצח: ${esc(res.winner==='a'?A.participant:B.participant)}`,...(bet?[esc(betLine(bet))]:[])],
               buttons:[['again','לצפות בסיבוב הבא',()=>start(code)],['home','חזרה למסך הבית',leave,'ghost']]})}})}
         catch(e){console.error(e);if(spec===mine){started=false;waiting(code,'',MSG.version)}}}}});
     spec=mine}

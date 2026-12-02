@@ -11,7 +11,8 @@ async function page(ctx,{local=false,none=false}={}){const p=await ctx.newPage()
   if(local||none)await p.route('**/config/network.json',r=>r.fulfill({contentType:'application/json',body:local?'{"transport":"local"}':'{"transport":"none"}'}));
   else await p.route('**/config/network.json',r=>r.fulfill({contentType:'application/json',body:'{"transport":"none"}'}));   // tests never touch the live service
   return p}
-const phone=()=>browser.newContext({viewport:{width:390,height:780},hasTouch:true,isMobile:true,locale:'he-IL'});
+const VP=(process.env.VP||'390x780').split('x').map(Number);   // VP=375x667 to look at a small phone
+const phone=()=>browser.newContext({viewport:{width:VP[0],height:VP[1]},hasTouch:true,isMobile:true,locale:'he-IL'});
 const step=async(name,fn)=>{if(process.env.ONLY&&!name.includes(process.env.ONLY))return;const t=Date.now();try{await fn();passed++;console.log('ok   '+name+' ('+((Date.now()-t)/1000).toFixed(1)+'s)')}catch(e){problems.push(name+': '+e.message);console.log('FAIL '+name+'\n     '+e.message)}};
 const HOME='#app[data-screen=intro] .mtile[data-mode=stats]';   // the home is ready: the name field is only there until a name was chosen
 /* the home is a ring of cards: bring a card to the front the way the keyboard does (focus), then tap it */
@@ -595,6 +596,47 @@ await step('watching a friend duel from a link: a player shares the watch link, 
   await V.waitForSelector('.err',{timeout:30000});assert.match(await V.textContent('.err'),/עוד לא התחיל|כבר נגמר/);await V.click('#back');await V.waitForSelector('#app[data-screen=intro]');
   await V.goto(BASE+'?debug=1&view=2d&watch=ZZ');await V.waitForSelector(HOME);assert.equal(await V.$('.mtile[data-mode=watch]'),null,'a short code is no link');
   await V.goto(BASE+'?debug=1&view=2d&watch=ABCDEF&room=ABCDEF');await V.waitForSelector(HOME);assert.equal(await V.$('.mtile[data-mode=watch]'),null,'a link that invites to play is a game, not a watch');await ctx2.close()});
+
+await step('a friendly stake: the host chooses it in the room (a preset or his own words, cleaned), both phones and a watcher see it over the pitch, the result says who owes what, the counters and the result card',async()=>{
+  const ctx=await phone();const host=await page(ctx,{local:true}),guest=await page(ctx,{local:true}),W=await page(ctx,{local:true});
+  /* the three tabs share one storage, so each page's own saves are recorded as they happen */
+  for(const p of [host,guest,W])await p.addInitScript(()=>{window.__sw=[];const o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='ph.stats'){try{const s=JSON.parse(v);window.__sw.push([s.betsWon,s.betsLost])}catch(e){}}return o.apply(this,arguments)}});
+  await host.goto(BASE+'?debug=1&view=2d&ns=h');await fillName(host,'דני');await tile(host,'net');await pickClub(host,'fr',null,'e:psg');await host.click('#open');await host.waitForSelector('.betbox');
+  const chips=await host.$$eval('.betbox .chip',b=>b.map(x=>x.textContent));assert.deepEqual(chips,['בלי הימור','פיצה','קפה','גלידה','ארוחת צהריים','סבב שתייה','שוקולד','אחר…']);assert.equal(await host.getAttribute('.betbox .chip[data-bet=""]','aria-pressed'),'true','no stake unless chosen');assert.equal(await host.isVisible('#betText'),false);
+  assert.match(await host.textContent('.betbox .note'),/בלי כסף/);
+  const link=await host.inputValue('.linkbox'),code=(await host.textContent('.code')).trim(),club=(await host.textContent('.vs-one strong')).trim();
+  await host.evaluate(()=>{window.__shared=[];navigator.canShare=undefined;Object.defineProperty(navigator,'share',{value:async d=>{window.__shared.push(d)},configurable:true})});
+  const said=async()=>{const n=await host.evaluate(()=>window.__shared.length);await host.click('#share');await host.waitForFunction(k=>window.__shared.length>k,n,{timeout:8000});return (await host.evaluate(()=>window.__shared.at(-1))).text};
+  assert.equal(await said(),`דני (${club}) מזמין אותך לדו־קרב פנדלים`,'no stake: the invitation is what it always was');
+  /* his own words: tidied as he types, one line, no links */
+  await host.click('.betbox .chip[data-bet="*"]');assert.equal(await host.isVisible('#betText'),true);await host.fill('#betText','  שוטף   כלים  http://e.co  שבוע ');
+  assert.equal(await said(),`דני (${club}) מזמין אותך לדו־קרב פנדלים. על הפרק: שוטף כלים שבוע`);
+  await host.click('.betbox .chip[data-bet="פיצה"]');assert.equal(await host.isVisible('#betText'),false);assert.equal(await host.getAttribute('.betbox .chip[data-bet="פיצה"]','aria-pressed'),'true');assert.equal(await host.getAttribute('.betbox .chip[data-bet="*"]','aria-pressed'),'false');
+  assert.equal(await said(),`דני (${club}) מזמין אותך לדו־קרב פנדלים. על הפרק: פיצה`);
+  if(process.env.SHOTS)await host.screenshot({path:process.env.SHOTS+'/bet-room.png'});   // for looking at it by eye
+  await guest.goto(link+'&debug=1&view=2d&ns=g');await guest.waitForSelector(HOME);await fillName(guest,'מאיה');await tile(guest,'net');await pickClub(guest,'il','il1','il:mta');assert.equal(await guest.$('.betbox'),null,'only the host chooses');await guest.click('#join');
+  await Promise.all([host,guest].map(p=>p.waitForSelector('#app[data-screen=game]',{timeout:60000})));
+  for(const p of [host,guest])assert.equal((await p.textContent('.bet-pill')).trim(),'על הפרק: פיצה');
+  if(process.env.SHOTS){await guest.waitForTimeout(600);await guest.screenshot({path:process.env.SHOTS+'/bet-game.png'})}
+  const pill=await guest.$eval('.bet-pill',e=>{const r=e.getBoundingClientRect();return {l:r.left,r:r.right,t:r.top,vw:innerWidth}});assert.ok(pill.l>=0&&pill.r<=pill.vw&&pill.t>=0,'the pill is on the screen: '+JSON.stringify(pill));
+  /* a watcher sees it too */
+  await W.goto(BASE+`?debug=1&view=2d&ns=w&watch=${code}`);await tile(W,'watch');await W.waitForSelector('#app[data-screen=game]',{timeout:60000});assert.equal((await W.textContent('.bet-pill')).trim(),'על הפרק: פיצה');
+  const seen=await playOut([host,guest]);const a=await state(host),b=await state(guest);assert.equal(a.scores,b.scores);
+  if(process.env.SHOTS){await host.screenshot({path:process.env.SHOTS+'/bet-end-host.png'});await guest.screenshot({path:process.env.SHOTS+'/bet-end-guest.png'})}
+  const [win,lose]=/ניצחת/.test(a.end)?[host,guest]:[guest,host],[winTxt,loseTxt]=/ניצחת/.test(a.end)?[a.end,b.end]:[b.end,a.end];
+  assert.ok(/ניצחת בדו־קרב/.test(winTxt)&&/הפסדת בדו־קרב/.test(loseTxt));
+  assert.equal(await win.textContent('.bet-res.won .res-line b'),'ניצחת בהימור!');assert.match(await win.textContent('.bet-res.won'),/על הפרק: פיצה/);assert.match(await win.textContent('.bet-res.won'),/(דני|מאיה) חייב לך את זה/);
+  assert.equal(await lose.textContent('.bet-res.lost .res-line b'),'הפסדת בהימור');assert.match(await lose.textContent('.bet-res.lost'),/אתה חייב את זה ל־(דני|מאיה)/);assert.equal(await win.$('.bet-res.lost'),null);assert.equal(await lose.$('.bet-res.won'),null);
+  /* the counters: what each page itself saved */
+  const wsw=await win.evaluate(()=>window.__sw.at(-1)),lsw=await lose.evaluate(()=>window.__sw.at(-1));assert.deepEqual(wsw,[1,0],'the winner holds one stake won');assert.deepEqual(lsw,[0,1],'the loser owes one');
+  assert.ok((await W.evaluate(()=>window.__sw)).every(x=>x[0]===0&&x[1]===0),'a watcher has no stake');
+  await W.waitForFunction(()=>/הדו־קרב נגמר/.test(document.querySelector('#panel')?.innerText||''),null,{timeout:60000});assert.match(await W.textContent('#panel'),/על הפרק: פיצה/);
+  /* the card: a real picture of the result, handed to the share sheet with the words */
+  await win.evaluate(()=>{window.__cards=[];navigator.canShare=()=>true;Object.defineProperty(navigator,'share',{value:async d=>{const f=(d.files||[])[0];let w=0,h=0;if(f){const im=await createImageBitmap(f);w=im.width;h=im.height}window.__cards.push({name:f&&f.name,type:f&&f.type,size:f&&f.size,w,h,text:d.text})},configurable:true})});
+  await win.click('#betshare');await win.waitForFunction(()=>window.__cards.length===1,null,{timeout:30000});const cd=await win.evaluate(()=>window.__cards[0]);
+  assert.equal(cd.name,'penalty-hero-duel.png');assert.equal(cd.type,'image/png');assert.deepEqual([cd.w,cd.h],[1080,1350]);assert.ok(cd.size>60000,'a drawn card, not an empty one: '+cd.size);
+  assert.match(cd.text,/(דני|מאיה) ניצח את (דני|מאיה) \d:\d בדו־קרב פנדלים\. על הפרק היה: פיצה/);assert.equal(await win.isDisabled('#betshare'),false,'ready to send again');
+  await ctx.close()});
 
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);

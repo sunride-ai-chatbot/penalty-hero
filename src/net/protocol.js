@@ -2,14 +2,14 @@
 //
 // Protocol v3 (not compatible with the source game's v1 — the room prefix differs, so the two never meet):
 //   hi     guest -> host   {team, name, rules, catalog}           repeated until `start` arrives
-//   start  host  -> guest  {to, n, a:{team,name,hash}, b:{team,name,hash}, first, salt, w}   w: the conditions on the pitch (weather.js), the host's choice
+//   start  host  -> guest  {to, n, a:{team,name,hash}, b:{team,name,hash}, first, salt, w, bet?}   w: the conditions on the pitch (weather.js), the host's choice; bet: what the loser owes (bet.js), only ever shown
 //   c      both            {n, k, h}        commitment for kick k: h = SHA-256(choice + '|' + nonce)
 //   r      both            {n, k, choice, nonce}   sent only after the other side's commitment arrived
 //   again  both            {team}           wants another duel in this room (maybe with another club)
 //   bye / p / full                           leaving / keep-alive / the room already has two players
 //   away / back                              a phone left for another app for a while (the other waits longer) / is here again
 //   watch  spectator -> host   "I am watching": the host answers with `log`, everything settled so far (see spectate.js)
-//   log    host -> everybody   {n, g, a, b, first, w, salt, kicks:[{k, kn, gn, kc, gc}]}   both nonces and both choices of every settled kick
+//   log    host -> everybody   {n, g, a, b, first, w, salt, bet?, kicks:[{k, kn, gn, kc, gc}]}   both nonces and both choices of every settled kick
 //   emo    anybody -> everybody {e}       a reaction (one of EMOJIS) that flies over the arena; never changes the duel
 // Every message carries v (protocol), f (sender id). `n` is the number of the duel in this room.
 //
@@ -23,6 +23,7 @@
 // its commitment ends the duel. This keeps honest phones in agreement and stops peeking. It is not a referee: a
 // modified client can still commit any aim it likes. A server-side resolver would be needed to rule that out.
 import {RULES_VERSION} from '../core/rules.js';
+import {cleanBet} from '../core/bet.js';
 export const PROTOCOL=3;
 /** the reactions a watcher can send; anything else is dropped on arrival */
 export const EMOJIS=['🔥','👏','😱','😂','⚽','🧤'];
@@ -50,32 +51,32 @@ export const MSG={connecting:'מתחבר…',full:'החדר הזה כבר מלא
 export const TIMERS={retry:1200,silence:45000,away:240000,resume:25000,revive:6000,lobby:600000};
 /** a session read back from storage, or null when it is not one this version can use */
 export function cleanResume(o){try{if(!o||o.v!==1||typeof o.id!=='string'||typeof o.peer!=='string'||!o.peer||!/^[A-Z2-9]{6}$/.test(String(o.code))||!Number.isInteger(o.n)||o.n<1||(o.mine!=='a'&&o.mine!=='b')||typeof o.salt!=='string'||!o.a||!o.b||typeof o.a.team!=='string'||typeof o.b.team!=='string'||!Array.isArray(o.kicks))return null;
-  return {...o,first:o.first==='b'?'b':'a',w:String(o.w||'clear').slice(0,12),peerTeam:String(o.peerTeam||''),peerName:String(o.peerName||'').slice(0,24),kicks:o.kicks.filter(x=>x&&Number.isInteger(x.k)&&x.k>=0&&x.mine&&typeof x.mine.nonce==='string'&&typeof x.mine.h==='string'&&x.mine.choice&&(!x.done||(x.their&&x.their.choice&&x.seed))).slice(-40)}}catch(e){return null}}
-export function createRoom({connect,code,host,me,catalog,resolveTeam,on,weather=()=>'clear',timers={},now=()=>Date.now(),random=Math.random,resume=null}){
+  return {...o,first:o.first==='b'?'b':'a',w:String(o.w||'clear').slice(0,12),bet:cleanBet(o.bet),peerTeam:String(o.peerTeam||''),peerName:String(o.peerName||'').slice(0,24),kicks:o.kicks.filter(x=>x&&Number.isInteger(x.k)&&x.k>=0&&x.mine&&typeof x.mine.nonce==='string'&&typeof x.mine.h==='string'&&x.mine.choice&&(!x.done||(x.their&&x.their.choice&&x.seed))).slice(-40)}}catch(e){return null}}
+export function createRoom({connect,code,host,me,catalog,resolveTeam,on,weather=()=>'clear',bet=()=>'',timers={},now=()=>Date.now(),random=Math.random,resume=null}){
   const TM={...TIMERS,...timers};resume=cleanResume(resume);if(resume&&(resume.code!==code||resume.host!==!!host))resume=null;
   const id=resume?resume.id:randomNonce().slice(0,12);let ch=null,peer=null,state='connecting',duel=null,n=0,startMsg=null,last=now(),tick=null,closed=false,wantAgain=false,theirAgain=false,peerTeam=null,peerName='',starting=0,info=null,peerAway=false,awayAt=0,lastPulse=now(),reviving=false;
   const kicks=new Map();const kickOf=k=>{if(!kicks.has(k))kicks.set(k,{});return kicks.get(k)};
   let resumedDone=[];
-  if(resume){peer=resume.peer;peerTeam=resume.peerTeam;peerName=resume.peerName;n=resume.n;duel={n,mine:resume.mine,salt:resume.salt};info={a:resume.a,b:resume.b,first:resume.first,w:resume.w};starting=n;state='play';
-    startMsg=host?{t:'start',to:peer,n,a:info.a,b:info.b,first:info.first,salt:duel.salt,w:info.w}:null;
+  if(resume){peer=resume.peer;peerTeam=resume.peerTeam;peerName=resume.peerName;n=resume.n;duel={n,mine:resume.mine,salt:resume.salt};info={a:resume.a,b:resume.b,first:resume.first,w:resume.w,bet:resume.bet};starting=n;state='play';
+    startMsg=host?{t:'start',to:peer,n,a:info.a,b:info.b,first:info.first,salt:duel.salt,w:info.w,...(info.bet?{bet:info.bet}:{})}:null;
     for(const x of resume.kicks)kicks.set(x.k,{iKick:!!x.iKick,mine:x.mine,theirH:x.theirH||undefined,their:x.their||undefined,sentR:!!x.sentR,done:!!(x.done&&x.their&&x.seed),seed:x.done?x.seed:undefined});
     resumedDone=[...kicks.entries()].filter(([,K])=>K.done).map(([k])=>k).sort((a,b)=>a-b)}
   /** what a returning phone needs: who is who, and every kick this phone answered (its own commitment and nonce, what it saw of the other's) */
   function snapshot(){if(!duel||!info||closed)return null;const ks=[...kicks.entries()].filter(([,K])=>K.mine).sort((x,y)=>x[0]-y[0]).slice(-40).map(([k,K])=>({k,iKick:!!K.iKick,mine:K.mine,theirH:K.theirH||null,their:K.their||null,sentR:!!K.sentR,done:!!(K.done&&K.seed),seed:K.seed||null}));
-    return {v:1,code,host:!!host,id,peer,peerTeam:peerTeam||'',peerName,n:duel.n,mine:duel.mine,salt:duel.salt,a:info.a,b:info.b,first:info.first,w:info.w,kicks:ks}}
+    return {v:1,code,host:!!host,id,peer,peerTeam:peerTeam||'',peerName,n:duel.n,mine:duel.mine,salt:duel.salt,a:info.a,b:info.b,first:info.first,w:info.w,bet:info.bet||'',kicks:ks}}
   const persist=()=>{try{on.save&&on.save(snapshot())}catch(e){console.error(e)}};
   /** for a watcher who came in late: who plays, and every settled kick with both nonces and both choices (all of it was revealed already) */
   function sendLog(){if(!duel||!info||closed)return;const done=[...kicks.entries()].filter(([,K])=>K.done&&K.seed&&K.mine&&K.their).sort((x,y)=>x[0]-y[0]).slice(-40)
       .map(([k,K])=>({k,kn:(K.iKick?K.mine:K.their).nonce,gn:(K.iKick?K.their:K.mine).nonce,kc:K.iKick?K.mine.choice:K.their.choice,gc:K.iKick?K.their.choice:K.mine.choice}));
-    send({t:'log',n:duel.n,g:peer,a:info.a,b:info.b,first:info.first,w:info.w,salt:duel.salt,kicks:done})}
+    send({t:'log',n:duel.n,g:peer,a:info.a,b:info.b,first:info.first,w:info.w,salt:duel.salt,...(info.bet?{bet:info.bet}:{}),kicks:done})}
   const send=m=>{if(ch&&!closed)ch.send({v:PROTOCOL,f:id,...m})};
   const setState=s=>{state=s;try{on.state&&on.state(s)}catch(e){console.error(e)}};
   function fail(message){if(closed)return;const pending=[...kicks.values()];close(false);for(const K of pending)if(K.reject)K.reject(new Error(message));try{on.fail&&on.fail(message)}catch(e){console.error(e)}}
   function close(sayBye=true,keep=false){if(closed)return;if(sayBye)send({t:'bye'});closed=true;clearInterval(tick);try{ch&&ch.close()}catch(e){}ch=null;if(!keep)try{on.save&&on.save(null)}catch(e){}}
   async function beginAsHost(){const mine=me();const theirHash=await resolveTeam(peerTeam);if(closed)return;if(!theirHash){send({t:'full',to:peer,why:'version'});peer=null;return}
-    n++;kicks.clear();wantAgain=theirAgain=false;const salt=randomNonce();
-    startMsg={t:'start',to:peer,n,a:{team:mine.team,name:mine.name,hash:mine.hash},b:{team:peerTeam,name:peerName,hash:theirHash},first:random()<.5?'a':'b',salt,w:String(weather()||'clear').slice(0,12)};
-    send(startMsg);duel={n,mine:'a',salt};info={a:startMsg.a,b:startMsg.b,first:startMsg.first,w:startMsg.w};persist();setState('play');on.start({a:startMsg.a,b:startMsg.b,first:startMsg.first,mine:'a',n,w:startMsg.w})}
+    n++;kicks.clear();wantAgain=theirAgain=false;const salt=randomNonce(),stake=cleanBet(bet());
+    startMsg={t:'start',to:peer,n,a:{team:mine.team,name:mine.name,hash:mine.hash},b:{team:peerTeam,name:peerName,hash:theirHash},first:random()<.5?'a':'b',salt,w:String(weather()||'clear').slice(0,12),...(stake?{bet:stake}:{})};
+    send(startMsg);duel={n,mine:'a',salt};info={a:startMsg.a,b:startMsg.b,first:startMsg.first,w:startMsg.w,bet:stake};persist();setState('play');on.start({a:startMsg.a,b:startMsg.b,first:startMsg.first,mine:'a',n,w:startMsg.w,bet:stake})}
   async function onMessage(m){if(closed||!m||typeof m!=='object'||!m.f||m.f===id)return;
     if(m.v!==PROTOCOL){if(m.t==='hi'&&host)send({t:'full',to:m.f,why:'version'});return}
     if(m.t==='emo'){const e=cleanEmoji(m.e);if(e)try{on.emoji&&on.emoji(e,m.f===peer)}catch(x){}return}   // from the other player or a watcher: it changes nothing but the picture
@@ -88,8 +89,8 @@ export function createRoom({connect,code,host,me,catalog,resolveTeam,on,weather=
     if(m.t==='start'&&!host){if(m.to!==id||!m.a||!m.b||(duel&&m.n<=duel.n)||starting>=m.n)return;starting=m.n;last=now();
       const mine=me();const [ha,hb]=await Promise.all([resolveTeam(m.a.team),resolveTeam(m.b.team)]);if(closed)return;
       if(!ha||!hb||ha!==m.a.hash||hb!==m.b.hash||m.b.team!==mine.team){starting=0;return fail(MSG.version)}
-      peer=m.f;n=m.n;kicks.clear();wantAgain=theirAgain=false;duel={n,mine:'b',salt:String(m.salt)};peerName=String(m.a.name||'').slice(0,24);info={a:m.a,b:m.b,first:m.first==='b'?'b':'a',w:String(m.w||'clear').slice(0,12)};persist();setState('play');
-      return on.start({a:m.a,b:m.b,first:m.first==='b'?'b':'a',mine:'b',n,w:String(m.w||'clear').slice(0,12)})}
+      peer=m.f;n=m.n;kicks.clear();wantAgain=theirAgain=false;duel={n,mine:'b',salt:String(m.salt)};peerName=String(m.a.name||'').slice(0,24);info={a:m.a,b:m.b,first:m.first==='b'?'b':'a',w:String(m.w||'clear').slice(0,12),bet:cleanBet(m.bet)};persist();setState('play');
+      return on.start({a:m.a,b:m.b,first:m.first==='b'?'b':'a',mine:'b',n,w:String(m.w||'clear').slice(0,12),bet:info.bet})}
     if(m.f!==peer)return;last=now();
     if(m.t==='away'){if(!peerAway){peerAway=true;try{on.peer&&on.peer('away')}catch(e){}}return}
     if(peerAway){peerAway=false;try{on.peer&&on.peer('back')}catch(e){}}
@@ -148,6 +149,6 @@ export function createRoom({connect,code,host,me,catalog,resolveTeam,on,weather=
   function revive(){if(closed||reviving||!ch)return;reviving=true;
     connect(code,handler).then(c=>{reviving=false;if(closed){try{c.close()}catch(e){}return}const old=ch;ch=c;try{old&&old.close()}catch(e){}last=now();send({t:'back'});pulse()},e=>{reviving=false;console.warn('revive',e)})}
   connect(code,handler).then(c=>{if(closed){try{c.close()}catch(e){}return}ch=c;last=resume?now()-(TM.silence-TM.resume):now();lastPulse=now();
-    if(resume){setState('play');try{on.start({a:info.a,b:info.b,first:info.first,mine:duel.mine,n:duel.n,w:info.w,resumed:true})}catch(e){console.error(e)}}else setState(host?'open':'joining');
+    if(resume){setState('play');try{on.start({a:info.a,b:info.b,first:info.first,mine:duel.mine,n:duel.n,w:info.w,bet:info.bet||'',resumed:true})}catch(e){console.error(e)}}else setState(host?'open':'joining');
     tick=setInterval(pulse,TM.retry);if(resume)pulse();else if(!host)hello()},e=>{console.warn('room',e);if(closed)return;closed=true;try{on.fail&&on.fail(typeof navigator!=='undefined'&&navigator.onLine===false?MSG.offline:MSG.service)}catch(x){}});
   return api}

@@ -5,7 +5,7 @@ import {loadCatalog,getCatalog,clubById,loadSquad,buildSide,similarOpponent,leag
 import {inkFor} from './crest.js';
 import {marksOf,scoreOf} from '../core/duel.js';
 import {RULES_VERSION,makeRng} from '../core/rules.js';
-import {parseStats,recordKick,recordDuel,recordSurvival,recordPractice,recordTournament,recordDaily,recordCup,scnStars,dayKey,DAILY_KICKS,DAILY_PASS,dailyDone,practiceDone,recordPracticeDay} from '../core/stats.js';
+import {parseStats,recordKick,recordDuel,recordBet,recordSurvival,recordPractice,recordTournament,recordDaily,recordCup,scnStars,dayKey,DAILY_KICKS,DAILY_PASS,dailyDone,practiceDone,recordPracticeDay} from '../core/stats.js';
 import {runSurvival,runDaily,runPractice} from '../game/solo.js';
 import {MAX_STARS} from '../core/scenarios.js';
 import {createArena} from '../game/arena.js';
@@ -34,6 +34,8 @@ import {trainFeature} from './train-ui.js';
 import {wrappedFeature} from './wrapped-ui.js';
 import {hintDue} from '../core/wrapped.js';
 import {watchFeature} from './watch-ui.js';
+import {BETS,cleanBet,betLine,betResult,betText} from '../core/bet.js';
+import {renderBetCard} from './bet-card.js';
 import {watchLinkOf,watchCodeOf,watchText} from '../core/watch-link.js';
 
 const ASSET=p=>new URL('../../assets/'+p,import.meta.url).href;
@@ -42,7 +44,7 @@ export const cleanName=s=>String(s||'').replace(/[\u0000-\u001f<>]/g,'').replace
 
 export function startApp(root,{audio,haptics=null}){
   const params=new URLSearchParams(location.search),debug=params.has('debug'),force2d=params.get('view')==='2d';if(debug)window.__audio=audio;
-  const S={name:cleanName(store.get('name')),nameChosen:!!cleanName(store.get('name')),mode:null,my:store.get('club')||null,opp:null,invite:cleanCode(params.get('room')||params.get('pen')),watchInvite:watchCodeOf(location.search),room:null,transport:null,busy:null};
+  const S={name:cleanName(store.get('name')),nameChosen:!!cleanName(store.get('name')),mode:null,my:store.get('club')||null,opp:null,invite:cleanCode(params.get('room')||params.get('pen')),watchInvite:watchCodeOf(location.search),bet:'',room:null,transport:null,busy:null};
   const NS=debug?(params.get('ns')||''):'',SK=k=>k+(NS?'.'+NS:'');   /* the saved room and duel: a test page may have a namespace, two phones never do */
   let leave=null,screen='';   // leave(): cleanup of the screen on show
   S.stats=parseStats(store.get('stats'));const saveStats=()=>store.set('stats',JSON.stringify(S.stats));
@@ -61,6 +63,24 @@ export function startApp(root,{audio,haptics=null}){
   /** a watcher who leaves does not come back to the same link by a refresh */
   const forgetLink=()=>{S.watchInvite='';const u=new URL(location.href);u.searchParams.delete('watch');try{history.replaceState(null,'',u.href)}catch(e){}};
   const getTransport=async()=>{if(!S.transport)S.transport=await loadTransport(new URL('../../config/network.json',import.meta.url),{allowLocal:true});return S.transport};
+  /* ---------- a friendly stake: chosen by the host in the room, shown on both phones, and the result as a card to send ---------- */
+  const betPicker=()=>{const mine=S.bet,custom=mine&&!BETS.includes(mine);
+    return `<div class="betbox" role="group" aria-label="על מה משחקים"><p class="note">על מה משחקים? (בלי כסף, רק מה שסיכמתם)</p><div class="betchips">${['',...BETS].map(b=>`<button type="button" class="chip" data-bet="${esc(b)}" aria-pressed="${b===mine&&!custom}">${esc(b||'בלי הימור')}</button>`).join('')}<button type="button" class="chip" data-bet="*" aria-pressed="${!!custom}">אחר…</button></div>
+      <input id="betText" type="text" maxlength="40" placeholder="מה המפסיד חייב?" autocomplete="off" spellcheck="false" aria-label="הימור משלך" ${custom?`value="${esc(mine)}"`:'hidden'}></div>`};
+  const wireBet=el=>{const box=el.querySelector('.betbox');if(!box)return;const input=box.querySelector('#betText'),chips=[...box.querySelectorAll('.chip')];
+    const mark=on=>chips.forEach(c=>c.setAttribute('aria-pressed',String(c===on)));
+    box.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;mark(c);
+      if(c.dataset.bet==='*'){input.hidden=false;S.bet=cleanBet(input.value);input.focus()}else{input.hidden=true;S.bet=cleanBet(c.dataset.bet)}});
+    input.addEventListener('input',()=>{S.bet=cleanBet(input.value)})};
+  /** the lines of the result panel that are about the stake, and the button that sends the card */
+  const betPanel=(bet,res,sides,me,other)=>{const r=betResult({bet,won:res.won,otherName:sides[other].participant});
+    return `<div class="bet-res ${res.won?'won':'lost'}" role="group" aria-label="ההימור"><p class="res-line"><b>${esc(r.title)}</b></p>${r.lines.map(l=>`<p class="res-line">${esc(l)}</p>`).join('')}<button type="button" class="btn big alt" id="betshare">שתף את התוצאה</button></div>`};
+  async function shareBet(btn,{bet,res,sides,me,other}){if(btn.dataset.busy)return;btn.dataset.busy='1';btn.disabled=true;
+    try{const W=res.won?me:other,L=res.won?other:me,d={winner:sides[W].participant,winnerClub:sides[W].club.short||sides[W].club.name,loser:sides[L].participant,loserClub:sides[L].club.short||sides[L].club.name,gw:res.score[W],gl:res.score[L],bet};
+      const blob=await renderBetCard(d,{bg:ASSET('cinematic-stadium.webp'),crest:ASSET('penalty-crest.webp')}).catch(e=>{console.error(e);return null});
+      const how=await shareResult({blob,text:betText(d),url:new URL('../../',import.meta.url).href,filename:'penalty-hero-duel.png'});
+      if(how==='clipboard')toast('הטקסט הועתק, אפשר להדביק');else if(how==='download')toast('התמונה נשמרה במכשיר');else if(how==='none')toast('השיתוף לא נתמך כאן')}
+    finally{delete btn.dataset.busy;btn.disabled=false}}
   /** the link for watchers, from the duel's own screen: the share sheet, or copied */
   async function shareWatch(code){const link=watchLink(code),data={title:'Penalty Hero',text:watchText(inviter()),url:link};
     try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -187,25 +207,26 @@ export function startApp(root,{audio,haptics=null}){
   /** back to a room or a duel that was left (another app, a refresh): the same room, the same kick */
   async function resumeFrom(rs){S.mode='net';if(!S.transport)S.transport=await loadTransport(new URL('../../config/network.json',import.meta.url),{allowLocal:true});if(!S.transport.available){store.set(SK('netSession'),null);store.set(SK('netLobby'),null);return intro()}
     if(rs.kind==='duel'){S.my=rs.team;room(rs.host,rs.code,rs.session)}else{if(!clubById(S.my))return pickMine();room(true,rs.code)}}
-  function room(host,code,resume=null){closeRoom();setInvite(code);const R={ended:null,rematch:null};
+  function room(host,code,resume=null){closeRoom();setInvite(code);if(!resume)S.bet='';const R={ended:null,rematch:null};
     const mine=()=>{const c=clubById(S.my);return {team:c.id,name:nameOrDefault(),hash:c.hash}};
     const paint=state=>{if(screen==='game')return;const my=clubById(S.my),link=inviteLink(code);
       const text={connecting:MSG.connecting,open:'החדר פתוח. שלח את הקישור לחבר — המשחק יתחיל כשהוא ייכנס.',joining:'מתחבר לחדר… ממתין לבעל החדר.',play:'מתחילים!'}[state]||'';
       show('room',top(host?'החדר שלך':'מצטרף לחדר',true)+`<main class="body center"><div class="vs-one">${crestOf(my)}<strong>${esc(my.name)}</strong><small>${esc(nameOrDefault())}</small></div>
         <div class="card"><p class="code" aria-label="קוד החדר"><bdi dir="ltr">${code}</bdi></p><p class="note" role="status">${text}</p>
-        ${host&&state!=='connecting'?`<button type="button" class="btn big" id="share">שתף קישור הזמנה</button><input class="linkbox" dir="ltr" readonly value="${esc(link)}" aria-label="קישור הזמנה">`:'<div class="spinner" aria-hidden="true"></div>'}</div></main>`,el=>{
+        ${host&&state==='open'?betPicker():''}${host&&state!=='connecting'?`<button type="button" class="btn big" id="share">שתף קישור הזמנה</button><input class="linkbox" dir="ltr" readonly value="${esc(link)}" aria-label="קישור הזמנה">`:'<div class="spinner" aria-hidden="true"></div>'}</div></main>`,el=>{
         el.querySelector('[data-back]').onclick=()=>{closeRoom();if(host)setInvite('');lobby()};
-        el.querySelector('#share')?.addEventListener('click',async()=>{const data={title:'Penalty Hero',text:`${inviter()} מזמין אותך לדו־קרב פנדלים`,url:link};try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e&&e.name==='AbortError')return}
+        wireBet(el);
+        el.querySelector('#share')?.addEventListener('click',async()=>{const data={title:'Penalty Hero',text:`${inviter()} מזמין אותך לדו־קרב פנדלים${S.bet?`. ${betLine(S.bet)}`:''}`,url:link};try{if(navigator.share){await navigator.share(data);return}}catch(e){if(e&&e.name==='AbortError')return}
           try{await navigator.clipboard.writeText(`${data.text} ${link}`);toast('ההזמנה הועתקה')}catch(e){el.querySelector('.linkbox').select();toast('סמנו והעתיקו את הקישור')}})})};
-    S.room=createRoom({connect:S.transport.connect,code,host,resume,me:mine,catalog:getCatalog().version+'/'+RULES_VERSION,weather:()=>lookWx().id,
+    S.room=createRoom({connect:S.transport.connect,code,host,resume,me:mine,bet:()=>S.bet,catalog:getCatalog().version+'/'+RULES_VERSION,weather:()=>lookWx().id,
       resolveTeam:async id=>{const c=clubById(id);if(!c)return null;try{await loadSquad(c.id);return c.hash}catch(e){return null}},
       on:{emoji:e=>R.emo?.show?.(e),save:s=>store.set(SK('netSession'),s?wrap(s,netCtx()):null),peer:s=>toast(s==='away'?'החבר יצא לרגע. מחכים לו…':'החבר חזר',s==='away'?4200:1800),
         state:s=>{if(host&&s==='open')store.set(SK('netLobby'),wrapLobby(code));else if(s==='play')store.set(SK('netLobby'),null);if(s==='alone'&&R.ended)R.ended.alone();else if(s!=='play'&&s!=='over')paint(s)},
         fail:message=>{store.set(SK('netLobby'),null);const was=S.room;S.room=null;if(R.fail)return R.fail(message);if(was)lobby(message)},
         again:()=>{R.ended&&R.ended.peerWants()},
-        start:async({a,b,first,mine:side,w})=>{const room=S.room;try{const [ca,cb]=[clubById(a.team),clubById(b.team)];const [sa,sb]=await Promise.all([loadSquad(ca.id),loadSquad(cb.id)]);if(S.room!==room)return;
+        start:async({a,b,first,mine:side,w,bet})=>{const room=S.room;try{const [ca,cb]=[clubById(a.team),clubById(b.team)];const [sa,sb]=await Promise.all([loadSquad(ca.id),loadSquad(cb.id)]);if(S.room!==room)return;
             const A=buildSide(ca,sa,{participant:cleanName(a.name)||'שחקן'}),B=buildSide(cb,sb,{twin:cb.id===ca.id,participant:cleanName(b.name)||'שחקן'});
-            game({sides:{a:A,b:B},me:side,first,net:room,R,wx:weatherOf(w,true),inviteWatch:true,emo:(R.emo={show:null,send:null}),exit:()=>{closeRoom();setInvite('');intro()}})}catch(e){console.error(e);closeRoom();lobby(MSG.version)}}}});
+            game({sides:{a:A,b:B},me:side,first,net:room,R,wx:weatherOf(w,true),inviteWatch:true,bet:cleanBet(bet),emo:(R.emo={show:null,send:null}),exit:()=>{closeRoom();setInvite('');intro()}})}catch(e){console.error(e);closeRoom();lobby(MSG.version)}}}});
     paint('connecting')}
 
 
@@ -216,7 +237,7 @@ export function startApp(root,{audio,haptics=null}){
     show('stats',top('הסטטיסטיקה שלי',true,'נשמרת בטלפון הזה בלבד')+`<main class="body"><button type="button" class="btn big wrapbtn" id="wrapped"><span>הסיכום שלך 2026</span></button><div class="card statlist">
       ${row('דו־קרבים',st.played)}${row('ניצחונות',st.wins+' · '+pct(st.wins,st.played))}${row('רצף ניצחונות / שיא',st.streak+' / '+st.bestStreak)}
       ${row('בעיטות / שערים',st.shots+' / '+st.goals+' · '+pct(st.goals,st.shots))}${row('הצלות כששמרת',st.saves+' מתוך '+st.faced)}${row('מצב שוער: שיא הצלות',st.keepRuns?st.keepBest+' מתוך 10':'עוד לא שמרת')}${row('תרחישים: כוכבים',scnStars(st)+' מתוך '+MAX_STARS)}
-      ${row('שיא הישרדות',st.survBest+' שערים')}${row('טורנירים: זכיות / ניסיונות',st.tourWins+' / '+st.tourPlayed)}
+      ${row('הימורי חברים: זכיות / הפסדים',st.betsWon+' / '+st.betsLost)}${row('שיא הישרדות',st.survBest+' שערים')}${row('טורנירים: זכיות / ניסיונות',st.tourWins+' / '+st.tourPlayed)}
       ${row('אתגר יומי: רצף ימים / שיא',D.streak+' / '+D.best+' מתוך '+DAILY_KICKS)}${row('תרגול יומי: רצף ימים / שיא',st.prac.streak+' / '+st.prac.bestStreak)}${row('תרגול: דיוק / שיא',st.pracKicks?pct(st.pracPoints,st.pracKicks*3)+' / '+st.pracBest+' מתוך '+MAX_POINTS:'עוד לא התאמנת')}</div>
       <button type="button" class="link" id="reset">איפוס הסטטיסטיקה</button></main>`,el=>{el.querySelector('[data-back]').onclick=intro;el.querySelector('#wrapped').onclick=wrapped.screen;
       el.querySelector('#reset').onclick=()=>{const b=el.querySelector('#reset');if(b.dataset.sure){S.stats=parseStats(null);saveStats();cab.reset();statsScreen()}else{b.dataset.sure='1';b.textContent='ללחוץ שוב כדי למחוק הכול';}}})}
@@ -293,13 +314,14 @@ export function startApp(root,{audio,haptics=null}){
           return {good:true,title:`עברת! ${res.goals} מתוך ${DAILY_KICKS}`,lines:[row,`האתגר היומי הושלם · ימים ברצף: ${S.stats.daily.streak}`],buttons:[['share','שתף את התוצאה',async()=>{const text=`Penalty Hero · אתגר יומי ${key} · ${dailyWeather(key).name}\n${row} ${res.goals}/${DAILY_KICKS}`;try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('הועתק')}}catch(e){}},'alt',true],['home','יציאה',intro,'ghost']]}}}})}})}
 
   /* ---------- 8: the duel ---------- */
-  function game({sides,me,first,net=null,R=null,again=null,exit,runner=null,custom=null,wx,emo=null,watch=false,inviteWatch=false}){const other=me==='a'?'b':'a';const W=wx===undefined?lookWx():wx;let arena=null,ac=new AbortController(),over=false;
+  function game({sides,me,first,net=null,R=null,again=null,exit,runner=null,custom=null,wx,emo=null,watch=false,inviteWatch=false,bet=''}){const other=me==='a'?'b':'a';const W=wx===undefined?lookWx():wx;let arena=null,ac=new AbortController(),over=false;
     const row=k=>`<div class="hud-row" data-side="${k}">${crestOf(sides[k].club)}<div class="hud-names"><strong>${esc(sides[k].club.short||sides[k].club.name)}</strong><small>${esc(sides[k].participant)}${k===me&&!watch?' · אתה':''}</small></div><span class="marks" aria-hidden="true"></span><b class="score">0</b></div>`;
     show('game',`<div class="hud"><div class="hud-side${inviteWatch&&net?.code?' three':''}"><button type="button" class="icon" id="quit" aria-label="יציאה מהדו־קרב">${ic('close',{size:20})}</button><button type="button" class="icon mute" data-mute aria-label="השתקה" aria-pressed="${audio.muted}">${muteIcon()}</button>${inviteWatch&&net?.code?`<button type="button" class="icon" id="watchlink" aria-label="הזמן צופים לדו־קרב">${ic('share',{size:20})}</button>`:''}</div><div class="hud-rows">${row(me)}${row(other)}</div></div>
       <div class="arena" id="arena"></div><div class="who" id="who" aria-live="polite"></div><div class="panel" id="panel" hidden></div>`,el=>{
       const release=keepAwake();const guard=e=>{if(net&&!over){e.preventDefault();e.returnValue=''}};window.addEventListener('beforeunload',guard);
       arena=createArena(el.querySelector('#arena'),{debug,audio,force2d,fx,look:()=>cab.look(),quality:()=>({level:qualityLevel(S.set.quality,S.qAuto),auto:S.set.quality==='auto'&&(!debug||params.has('adapt'))}),onQuality:l=>{S.qAuto=Math.max(S.qAuto,l);store.set('qAuto',String(S.qAuto))}});if(debug)window.__ph={arena,sides,me,net};audio.bedOn();
       if(emo){const layer=createReactions(el.querySelector('#arena'));emo.show=layer.show;if(emo.send)el.querySelector('#who').before(reactionBar(EMOJIS,e=>{if(emo.send(e))layer.show(e)}))}   /* reactions fly over the arena; watchers send them, players only see them */
+      if(bet)el.querySelector('#arena').insertAdjacentHTML('beforeend',`<div class="bet-pill" role="note">${esc(betLine(bet))}</div>`);
       preloadFaces([sides.a,sides.b]);
       const hud={turn({turn,taker,keeper,iKick,takerSide,keeperSide}){for(const r of el.querySelectorAll('.hud-row'))r.classList.toggle('on',r.dataset.side===turn.side);
           const kit=kitsFor(takerSide,keeperSide).kit;   /* the face waits in the club's colour with the shirt number until the photograph is in */
@@ -322,13 +344,14 @@ export function startApp(root,{audio,haptics=null}){
       const vis=()=>{if(document.hidden){arena.pause();audio.suspend()}else{arena.resume();audio.resume()}};document.addEventListener('visibilitychange',vis);
       const failed=message=>{if(over)return;stop();const p=el.querySelector('#panel');p.hidden=false;p.innerHTML=resPanel('bad','המשחק הופסק',`<p class="res-line">${esc(message)}</p><button type="button" class="btn big" id="home">חזרה למסך הפנדלים</button>`);p.querySelector('#home').onclick=()=>{if(R)R.fail=null;exit()}};
       if(R)R.fail=failed;
-      (runner?runner({arena,audio,hud,signal:ac.signal,wx:W}):runDuel({arena,audio,sides,me,first,net,hud,signal:ac.signal,wx:W})).then(res=>{over=true;audio.bedOff();if(!runner){audio.finale();recordDuel(S.stats,{won:res.won,conceded:res.score[other]});saveStats();if(res.won)audio.win();if(net)net.finish()}else saveStats();let news=[];if(!custom)news=cab.fresh();
+      (runner?runner({arena,audio,hud,signal:ac.signal,wx:W}):runDuel({arena,audio,sides,me,first,net,hud,signal:ac.signal,wx:W})).then(res=>{over=true;audio.bedOff();if(!runner){audio.finale();recordDuel(S.stats,{won:res.won,conceded:res.score[other]});if(net&&bet)recordBet(S.stats,res.won);saveStats();if(res.won)audio.win();if(net)net.finish()}else saveStats();let news=[];if(!custom)news=cab.fresh();
         if(custom){const v=custom.end(res),p=el.querySelector('#panel');news=cab.fresh();p.hidden=false;if(v.good&&runner)audio.win();p.innerHTML=v.practice?practicePanel(v,news):resPanel(v.good?'good':'bad',v.title,`${v.lines.map(l=>`<p class="res-line">${l}</p>`).join('')}${cab.rows(news)}${v.buttons.map(([id,label,fn,cls,keep])=>`<button type="button" class="btn ${cls==='ghost'?'ghost':cls==='alt'?'big alt':'big'}" data-act="${id}">${esc(label)}</button>`).join('')}`);
           if(v.practice)wireShare(p,v);
           for(const b of v.buttons)for(const node of p.querySelectorAll(`[data-act="${b[0]}"]`))node.onclick=()=>{b[4]?b[2]():(over=true,b[2]())};return}
         const p=el.querySelector('#panel');p.hidden=false;const paintEnd=(status='')=>{p.innerHTML=resPanel(res.won?'good':'bad',res.won?'ניצחת בדו־קרב!':'הפסדת בדו־קרב',`<div class="res-vs" role="group" aria-label="התוצאה הסופית">${vsSide(sides[me],res.score[me],res.won)}<span class="res-colon" aria-hidden="true">:</span>${vsSide(sides[other],res.score[other],!res.won)}</div>
-            ${cab.rows(news)}${status?`<p class="res-line" role="status">${esc(status)}</p>`:''}<button type="button" class="btn big" id="again">משחק חוזר</button><button type="button" class="btn big alt" id="swap">החלף קבוצה</button><button type="button" class="btn ghost" id="home">יציאה למסך הפנדלים</button>`);
+            ${net&&bet?betPanel(bet,res,sides,me,other):''}${cab.rows(news)}${status?`<p class="res-line" role="status">${esc(status)}</p>`:''}<button type="button" class="btn big" id="again">משחק חוזר</button><button type="button" class="btn big alt" id="swap">החלף קבוצה</button><button type="button" class="btn ghost" id="home">יציאה למסך הפנדלים</button>`);
           p.querySelector('#home').onclick=()=>{if(R)R.fail=null;exit()};
+          p.querySelector('#betshare')?.addEventListener('click',e=>shareBet(e.currentTarget,{bet,res,sides,me,other}));
           p.querySelector('#again').onclick=()=>{if(!net)return again();net.again();paintEnd(net.theirAgain?'מתחילים…':'ביקשת משחק חוזר. ממתין ליריב…');p.querySelector('#again').disabled=true};
           p.querySelector('#swap').onclick=()=>{if(!net){S.mode='cpu';return pickMine()}picker({title:'החלף קבוצה',note:'החדר נשאר פתוח',back:()=>back2(),done:id=>{S.my=id;store.set('club',id);back2(true)}})}};
         const back2=ask=>{show('room',top('משחק חוזר',false)+`<main class="body center"><div class="vs-one">${crestOf(clubById(S.my))}<strong>${esc(clubById(S.my).name)}</strong></div><div class="card"><p class="note" role="status">${ask?'ממתין ליריב…':'החדר פתוח.'}</p>${ask?'<div class="spinner"></div>':'<button type="button" class="btn big" id="again2">משחק חוזר</button>'}<button type="button" class="btn ghost" id="home2">יציאה למסך הפנדלים</button></div></main>`,e2=>{

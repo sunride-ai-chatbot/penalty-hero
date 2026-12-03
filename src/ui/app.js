@@ -8,6 +8,7 @@ import {RULES_VERSION,makeRng} from '../core/rules.js';
 import {parseStats,recordKick,recordDuel,recordBet,recordSurvival,recordPractice,recordTournament,recordDaily,recordCup,scnStars,dayKey,DAILY_KICKS,DAILY_PASS,dailyDone,practiceDone,recordPracticeDay} from '../core/stats.js';
 import {runSurvival,runDaily,runPractice} from '../game/solo.js';
 import {MAX_STARS} from '../core/scenarios.js';
+import {STAGES,stagesDone} from '../core/campaign.js';
 import {createArena} from '../game/arena.js';
 import {runDuel} from '../game/match.js';
 import {createRoom,MSG} from '../net/protocol.js';
@@ -143,7 +144,7 @@ export function startApp(root,{audio,haptics=null}){
       const choose=mode=>{if(input)setName(input.value);if((mode==='cup'||mode==='cupjoin')&&!S.name){toast('כתוב את שמך כדי להצטרף לליגה');input&&input.focus();return}
         if(mode==='daily'&&dailyDone(S.stats,dayKey()))return toast('האתגר היומי הושלם. חוזרים מחר');
         if(S.name&&['cpu','net','cup','cupjoin','daily','prac','surv','tour','keeper','challenge'].includes(mode))S.nameChosen=true;S.mode=mode;
-        if(mode==='keeper'||mode==='challenge'){S.via='home';S.mode=mode==='keeper'?'keep':'scn';return pickMine()}   /* straight to the goalkeeper, or to the challenge: the same screens as in the training hub */
+        if(mode==='keeper'||mode==='challenge'){S.via='home';S.mode=mode==='keeper'?'keep':'scn';return mode==='keeper'?pickMine():train.campaign()}   /* straight to the goalkeeper, or to the challenge: the same screens as in the training hub */
         if(mode==='watch')return watch.start(S.watchInvite);if(mode==='stats')return statsScreen();if(mode==='cabinet')return cab.screen();if(mode==='settings')return settings.screen();if(mode==='cup')return cup.home();if(mode==='cupjoin')return cup.register(S.cupInvite);if(mode==='daily')return daily();if(mode==='prac')return train.hub();pickMine()};
       el.querySelector('form.profile')?.addEventListener('submit',e=>{e.preventDefault();choose(primary)});   /* the keyboard's "done" starts the main action */
       let first=true;const ring=mountRing(el.querySelector('.ring'),{start:startMode,onOpen:choose,onTurn:m=>{if(first){first=false;return}store.set('homeTile',m)},reduced:!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)});
@@ -155,19 +156,20 @@ export function startApp(root,{audio,haptics=null}){
       return()=>{clearTimeout(askT);a2?.close();ring.destroy();document.removeEventListener('visibilitychange',vis);document.removeEventListener('visibilitychange',midnight);v.pause();v.removeAttribute('src');v.load()}})}
 
   /* ---------- 4: country → league → club ---------- */
-  function picker({title,note='',exclude=null,back,done}){const P={country:null,league:null};const cat=getCatalog();
+  /** from: {country,league} starts inside that league (the challenge plays one league of a stage) and "back" leaves the picker at once */
+  function picker({title,note='',exclude=null,back,done,from=null}){const P={country:from?.country||null,league:from?.league||null};const cat=getCatalog();
     const paint=()=>{const country=cat.countries.find(c=>c.id===P.country),league=country?.leagues.find(l=>l.id===P.league);
       const card=(attr,id,art,name,sub='')=>`<button type="button" class="tile" ${attr}="${esc(id)}"><span class="tile-art">${art}</span><strong>${esc(name)}</strong>${sub?`<small>${sub}</small>`:''}</button>`;
       let body;if(!country)body=`<h2>בחר מדינה</h2><div class="grid">${cat.countries.map(c=>card('data-country',c.id,flagSVG(c.id),c.name,c.leagues.length>1?c.leagues.length+' ליגות':esc(c.leagues[0].name))).join('')}</div>`;
       else if(!league)body=`<h2>${esc(country.name)} · בחר ליגה</h2><div class="grid">${country.leagues.map(l=>card('data-league',l.id,flagSVG(country.id),l.name,l.clubs.length+' קבוצות')).join('')}</div>`;
       else body=`<h2>${esc(league.name)}</h2><div class="grid">${league.clubs.filter(id=>id!==exclude).map(id=>{const c=cat.clubs[id];return card('data-club',id,clubCrest(c),c.name,'עוצמה <bdi>'+c.str+'</bdi>')}).join('')}</div>`;
       show('pick',top(title,true,note)+`<main class="body">${body}</main>`,el=>{
-        el.querySelector('[data-back]').onclick=()=>{if(P.league&&country.leagues.length>1){P.league=null;paint()}else if(P.country){P.country=P.league=null;paint()}else back()};
+        el.querySelector('[data-back]').onclick=()=>{if(from)back();else if(P.league&&country.leagues.length>1){P.league=null;paint()}else if(P.country){P.country=P.league=null;paint()}else back()};
         el.querySelector('.grid').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;
           if(b.dataset.country){P.country=b.dataset.country;const c=cat.countries.find(x=>x.id===P.country);P.league=c.leagues.length===1?c.leagues[0].id:null;paint()}
           else if(b.dataset.league){P.league=b.dataset.league;paint()}else if(b.dataset.club)done(b.dataset.club)})})};
     paint()}
-  function pickMine(){picker({title:'הקבוצה שלך',note:S.mode==='net'?'כל צד בוחר קבוצה משלו':'',back:['prac','keep','scn'].includes(S.mode)&&S.via!=='home'?train.hub:intro,done:id=>{S.my=id;store.set('club',id);S.mode==='net'?lobby():S.mode==='tour'?tournament():S.mode==='surv'?survival():S.mode==='prac'?practice():S.mode==='keep'?train.keeper():S.mode==='scn'?train.scenarios():opponent()}})}
+  function pickMine(){picker({title:'הקבוצה שלך',note:S.mode==='net'?'כל צד בוחר קבוצה משלו':'',back:['prac','keep','scn'].includes(S.mode)&&S.via!=='home'?train.hub:intro,done:id=>{S.my=id;store.set('club',id);S.mode==='net'?lobby():S.mode==='tour'?tournament():S.mode==='surv'?survival():S.mode==='prac'?practice():S.mode==='keep'?train.keeper():S.mode==='scn'?train.campaign():opponent()}})}
 
   /* ---------- 5: the opponent (computer) ---------- */
   function opponent(){const my=clubById(S.my);if(!my)return pickMine();
@@ -238,7 +240,7 @@ export function startApp(root,{audio,haptics=null}){
     const row=(k,v)=>`<div class="stat"><span>${k}</span><b>${v}</b></div>`;
     show('stats',top('הסטטיסטיקה שלי',true,'נשמרת בטלפון הזה בלבד')+`<main class="body"><button type="button" class="btn big wrapbtn" id="wrapped"><span>הסיכום שלך 2026</span></button><div class="card statlist">
       ${row('דו־קרבים',st.played)}${row('ניצחונות',st.wins+' · '+pct(st.wins,st.played))}${row('רצף ניצחונות / שיא',st.streak+' / '+st.bestStreak)}
-      ${row('בעיטות / שערים',st.shots+' / '+st.goals+' · '+pct(st.goals,st.shots))}${row('הצלות כששמרת',st.saves+' מתוך '+st.faced)}${row('מלך השוערים: שיא הצלות',st.keepRuns?st.keepBest+' מתוך 10':'עוד לא שמרת')}${row('האתגר: כוכבים',scnStars(st)+' מתוך '+MAX_STARS)}
+      ${row('בעיטות / שערים',st.shots+' / '+st.goals+' · '+pct(st.goals,st.shots))}${row('הצלות כששמרת',st.saves+' מתוך '+st.faced)}${row('מלך השוערים: שיא הצלות',st.keepRuns?st.keepBest+' מתוך 10':'עוד לא שמרת')}${row('האתגר: מדינות עם V',stagesDone(st)+' מתוך '+STAGES.length)}${row('האתגר: כוכבים (השיא בכל אתגר)',scnStars(st)+' מתוך '+MAX_STARS)}
       ${row('הימורי חברים: זכיות / הפסדים',st.betsWon+' / '+st.betsLost)}${row('שיא הישרדות',st.survBest+' שערים')}${row('טורנירים: זכיות / ניסיונות',st.tourWins+' / '+st.tourPlayed)}
       ${row('אתגר יומי: רצף ימים / שיא',D.streak+' / '+D.best+' מתוך '+DAILY_KICKS)}${row('תרגול יומי: רצף ימים / שיא',st.prac.streak+' / '+st.prac.bestStreak)}${row('תרגול: דיוק / שיא',st.pracKicks?pct(st.pracPoints,st.pracKicks*3)+' / '+st.pracBest+' מתוך '+MAX_POINTS:'עוד לא התאמנת')}</div>
       <button type="button" class="btn big alt" id="king">👑 מלך הפנדלים</button>
@@ -373,7 +375,7 @@ export function startApp(root,{audio,haptics=null}){
   if(debug)window.__cloud=cloud;
   const watch=watchFeature({S,show,top,esc,toast,clubById,loadSquad,buildSide,cleanName,game,intro,getTransport,forgetLink});
   const wrapped=wrappedFeature({S,show,top,ASSET,debug,clubById,intro,back:()=>statsScreen()});
-  const train=trainFeature({S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,practiceDone});
+  const train=trainFeature({S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,practiceDone,pickIn:picker,catalog:getCatalog,store,asset:ASSET});
   const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon,cloud});
   const cupDone=won=>{recordCup(S.stats,won);saveStats();const f=cab.lines(cab.fresh());if(f.length)toast(f.join(' · '),4800)};
   const cup=cupFeature({fx,cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,hostWeather:()=>lookWx().id,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub:picker});

@@ -1,8 +1,10 @@
 // What the player has done, kept on this phone only. Pure functions over a plain object; the screens decide when to save.
 /** the daily challenge: ten kicks, eight goals to pass; a day is done only when it was passed */
 export const DAILY_KICKS=10,DAILY_PASS=8;
+/** the stage ids of the challenge journey (see core/campaign.js; kept here so the saved numbers are checked without importing the scenarios) */
+const CAMP_STAGES=['il','en','es','it','de','fr','nl','pt','be','cl'];
 export const emptyStats=()=>({v:1,played:0,wins:0,streak:0,bestStreak:0,shots:0,goals:0,faced:0,saves:0,survRuns:0,survBest:0,tourPlayed:0,tourWins:0,tourBest:0,goalRun:0,bestGoalRun:0,shutouts:0,cupPlayed:0,cupWins:0,pracRuns:0,pracKicks:0,pracPoints:0,pracBulls:0,pracBest:0,pracBestBulls:0,keepRuns:0,keepBest:0,betsWon:0,betsLost:0,
-  scn:{},
+  scn:{},camp:{},
   daily:{last:'',streak:0,bestStreak:0,best:0,total:0,scores:{}},
   prac:{last:'',streak:0,bestStreak:0,total:0,days:{}}});
 export function parseStats(raw){try{const o=JSON.parse(raw||'null');if(!o||typeof o!=='object')return emptyStats();const e=emptyStats();const out={...e};
@@ -14,6 +16,12 @@ export function parseStats(raw){try{const o=JSON.parse(raw||'null');if(!o||typeo
   if(typeof P.last==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(P.last))out.prac.last=P.last;
   if(P.days&&typeof P.days==='object')for(const k of Object.keys(P.days).slice(-60))if(/^\d{4}-\d{2}-\d{2}$/.test(k))out.prac.days[k]=1;
   out.scn={};const C=o.scn&&typeof o.scn==='object'?o.scn:{};for(const k of Object.keys(C).slice(0,80))if(/^[a-z]\d{2}$/.test(k)&&Number.isFinite(+C[k])&&+C[k]>0)out.scn[k]=Math.min(3,Math.floor(+C[k]));
+  /* the journey: stars per stage and challenge. A phone from before the journey keeps its stars as the first stage (Israel). */
+  out.camp={};const K=o.camp&&typeof o.camp==='object'?o.camp:{};
+  for(const stage of CAMP_STAGES){const m=K[stage];if(!m||typeof m!=='object')continue;const c={};
+    for(const k of Object.keys(m).slice(0,40))if(/^[a-z]\d{2}$/.test(k)&&Number.isFinite(+m[k])&&+m[k]>0)c[k]=Math.min(3,Math.floor(+m[k]));
+    if(Object.keys(c).length)out.camp[stage]=c}
+  if(!o.camp&&Object.keys(out.scn).length)out.camp.il={...out.scn};
   return out}catch(e){return emptyStats()}}
 /** one kick, seen from this phone: I kicked (goal or not) or I kept (saved or not) */
 export function recordKick(st,{iKick,how}){if(iKick){st.shots++;if(how==='goal'){st.goals++;st.goalRun++;st.bestGoalRun=Math.max(st.bestGoalRun,st.goalRun)}else st.goalRun=0}else{st.faced++;if(how==='save')st.saves++}return st}
@@ -27,7 +35,9 @@ export function recordPractice(st,{kicks,points,bulls}){st.pracRuns++;st.pracKic
 /** a goalkeeper session: the computer takes the kicks, I keep. True when the saves are my best. */
 export function recordKeeper(st,{saves}){st.keepRuns++;const record=saves>st.keepBest;st.keepBest=Math.max(st.keepBest,saves);return record}
 /** a scenario was played: the stars are kept at their best (a worse try never takes a star away). Returns {first, gained}: first time with a star, and the stars that were added. */
-export function recordScenario(st,id,stars){const prev=st.scn[id]||0,s=Math.max(0,Math.min(3,Math.floor(+stars||0)));if(s>prev)st.scn[id]=s;return {first:prev===0&&s>0,gained:Math.max(0,s-prev)}}
+export function recordScenario(st,id,stars,stage='il'){const s=Math.max(0,Math.min(3,Math.floor(+stars||0)));
+  st.camp=st.camp||{};const m=st.camp[stage]=st.camp[stage]||{},prev=m[id]||0;if(s>prev)m[id]=s;if(s>(st.scn[id]||0))st.scn[id]=s;   // scn: the best of any stage (the medals and the summary read it); camp: this stage's own stars
+  return {first:prev===0&&s>0,gained:Math.max(0,s-prev)}}
 export const scnStars=st=>Object.values(st.scn||{}).reduce((t,v)=>t+v,0);
 /** a knockout league (the friends' cup) came to its end; won: I am the champion */
 export function recordCup(st,won){st.cupPlayed++;if(won)st.cupWins++;return st}

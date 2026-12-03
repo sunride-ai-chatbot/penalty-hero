@@ -29,7 +29,7 @@ export function trainFeature(C){
     const card=(go,icon,title,sub,state,off=false)=>`<button type="button" class="tcard" data-go="${go}"${off?' aria-disabled="true"':''}><span class="ico">${ic(icon,{size:32})}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${state?`<span class="st">${state}</span>`:''}</button>`;
     show('train',top('אימון',true,'שלוש דרכים להשתפר')+`<main class="body"><div class="tcards">
       ${card('prac','target','תרגול יומי','בעיטות למטרה בשער. סבב אחד ביום',doneToday?`${ic('check',{size:16})} הושלם היום`:`רצף: ${st.prac.streak}`,doneToday)}
-      ${card('keep','ball','מלך השוערים',`${KEEP_KICKS} בעיטות של המחשב ואתה בשער. הסקאוט מגלה מה הם אוהבים`,st.keepRuns?`שיא: ${st.keepBest}`:'חדש')}
+      ${card('keep','ball','מלך השוערים',`${KEEP_KICKS} בעיטות של המחשב ואתה בשער. מנחשים לאן כל אחד יבעט`,st.keepRuns?`שיא: ${st.keepBest}`:'חדש')}
       ${card('scn','flame','האתגר',`עשר מדינות, שלושים אתגרים בכל אחת. שני כוכבים פותחים את הבא`,`${stagesDone(st)}/${STAGES.length}`)}
       </div></main>`,el=>{el.querySelector('[data-back]').onclick=intro;
       el.querySelector('.tcards').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const go=b.dataset.go;
@@ -42,7 +42,7 @@ export function trainFeature(C){
     show('keep',top('מלך השוערים',true)+`<main class="body center"><div class="vs-one">${crestOf(my)}<strong>${esc(my.name)}</strong></div>
       <div class="card"><p class="big">${st.keepRuns?`השיא שלך: <b>${st.keepBest}</b> הצלות מתוך ${KEEP_KICKS}`:'עוד לא שמרת'}</p>
       <p class="note">המחשב בועט ${KEEP_KICKS} בעיטות ואתה בשער. לפני כל בעיטה גוררים את העיגול למקום שבו השוער יזנק ומשחררים.</p>
-      <p class="note">הסקאוט אומר לאיזו פינה הבועט אוהב לכוון. הוא פונה לשם ברוב הבעיטות, אבל לא בכולן. כל הצלה היא נקודה. שלוש הצלות ומעלה זה סבב טוב.</p>
+      <p class="note">כל בועט נוטה לפינה אחת שהוא אוהב, אבל לא בכל בעיטה. מי שמבחין בזה מציל יותר. כל הצלה היא נקודה. שלוש הצלות ומעלה זה סבב טוב.</p>
       <button type="button" class="btn big" id="go">התחל</button></div></main>`,el=>{
       el.querySelector('[data-back]').onclick=leave;
       el.querySelector('#go').onclick=async()=>{const b=el.querySelector('#go');b.disabled=true;b.textContent='טוען…';const sq=await squads();if(!sq){b.disabled=false;b.textContent='התחל';return}if(S.mode!=='keep')return;
@@ -97,7 +97,7 @@ export function trainFeature(C){
       <p class="sit"><small>המצב</small><strong>${esc(situationLine(s))}</strong></p>
       <p class="sit wx" data-id="${esc(s.wx)}"><small>תנאים</small><strong>${esc(conditionLine(s))}</strong></p>
       <ol class="rules" aria-label="איך מקבלים כוכבים">${starsText(s).map(r=>`<li>${starsHtml(r.stars)}<span>${esc(r.text)}</span></li>`).join('')}</ol>
-      <p class="note">${k?`הכוכבים שלך כאן: ${starsHtml(k)}`:'עוד לא שיחקת באתגר הזה'}${s.kind==='keep'?' · הסקאוט מגלה לאיזו פינה כל בועט אוהב לכוון':''}</p>
+      <p class="note">${k?`הכוכבים שלך כאן: ${starsHtml(k)}`:'עוד לא שיחקת באתגר הזה'}${s.kind==='keep'?' · כל בועט נוטה לפינה אחת':''}</p>
       <p class="gate${k>=PASS?' ok':''}">${k>=PASS?'עברת את האתגר. אפשר להמשיך לבא':`${PASS} כוכבים לפחות כדי לעבור ולפתוח את האתגר הבא`}</p>
       <button type="button" class="btn big" id="go">התחל</button></div></main>`,el=>{
       el.querySelector('[data-back]').onclick=levels;

@@ -41,17 +41,17 @@ export const SCENARIOS=[
   {id:'m08',ch:'m',kind:'duel',title:'הארכה בסערה',story:'שוויון 3:3 אחרי חמש לכל צד, ואתה פותח את ההכרעה. הרוח לא עוזרת.',wx:'gale-l',kp:74,sh:78,first:'a',pre:{a:'11010',b:'01110'},bonus:'clean'},
   {id:'m09',ch:'m',kind:'duel',title:'שוער רציני',story:'שוויון אחרי ארבע בעיטות לכל צד, מול שוער חזק. מכריעים בחמישית.',wx:'clear',kp:88,sh:76,first:'a',pre:{a:'1101',b:'1101'},bonus:'quick'},
   {id:'m10',ch:'m',kind:'duel',title:'הקרב על העליונה',story:'שוויון אחרי שלוש בעיטות, בערפל ומול שוער חזק.',wx:'mist',kp:84,sh:78,first:'a',pre:{a:'110',b:'101'},bonus:'quick'},
-  /* ---- g: in goal: the scout tells the taker's habit; he follows it most of the time ---- */
-  {id:'g01',ch:'g',kind:'keep',title:'ההצלה הראשונה',story:'חמש בעיטות של מחשב. הסקאוט אומר לאן כל אחד אוהב לבעוט.',wx:'clear',sh:66,n:5,need:[1,2,3]},
-  {id:'g02',ch:'g',kind:'keep',title:'קשה לראות',story:'שש בעיטות בערפל. הסקאוט עדיין יודע מה הם אוהבים.',wx:'mist',sh:66,n:6,need:[1,2,3]},
-  {id:'g03',ch:'g',kind:'keep',title:'הרוח מסתירה',story:'הכדור נוטה לצד. מי שזוכר לקחת אותה בחשבון, מציל.',wx:'gale-r',sh:70,n:6,need:[1,2,3]},
-  {id:'g04',ch:'g',kind:'keep',title:'חלוצים מקצוענים',story:'שש בעיטות של חלוצים טובים. כל הצלה היא הישג.',wx:'clear',sh:84,n:6,need:[1,2,3]},
-  {id:'g05',ch:'g',kind:'keep',title:'גשם בשער',story:'שמונה בעיטות על הקרקע הרטובה.',wx:'rain',sh:72,n:8,need:[2,3,4]},
-  {id:'g06',ch:'g',kind:'keep',title:'עשר בעיטות',story:'סבב שלם מול חלוצים חזקים. הצלות לא באות בקלות.',wx:'clear',sh:78,n:10,need:[2,3,5]},
+  /* ---- g: in goal: nobody tells where the ball goes (each taker leans to one corner), so a save is hard to come by: the first star of the short ones is just taking the kicks, and one save passes ---- */
+  {id:'g01',ch:'g',kind:'keep',title:'ההצלה הראשונה',story:'חמש בעיטות של מחשב. מנחשים לאן כל אחד יבעט. הצלה אחת מספיקה כדי לעבור.',wx:'clear',sh:66,n:5,need:[0,1,2]},
+  {id:'g02',ch:'g',kind:'keep',title:'קשה לראות',story:'שש בעיטות בערפל. אי אפשר לראות, אז מנחשים.',wx:'mist',sh:66,n:6,need:[0,1,2]},
+  {id:'g03',ch:'g',kind:'keep',title:'הרוח מסתירה',story:'הכדור נוטה לצד. מי שזוכר לקחת אותה בחשבון, מציל.',wx:'gale-r',sh:70,n:6,need:[0,1,2]},
+  {id:'g04',ch:'g',kind:'keep',title:'חלוצים מקצוענים',story:'שש בעיטות של חלוצים טובים. כל הצלה היא הישג.',wx:'clear',sh:84,n:6,need:[0,1,2]},
+  {id:'g05',ch:'g',kind:'keep',title:'גשם בשער',story:'שמונה בעיטות על הקרקע הרטובה.',wx:'rain',sh:72,n:8,need:[1,2,3]},
+  {id:'g06',ch:'g',kind:'keep',title:'עשר בעיטות',story:'סבב שלם מול חלוצים חזקים. הצלות לא באות בקלות.',wx:'clear',sh:78,n:10,need:[1,2,3]},
   /* ---- e: experts ---- */
   {id:'e01',ch:'e',kind:'kick',title:'השוער הכי טוב בעולם',story:'שש בעיטות מול שוער שקשה לעבור.',wx:'clear',kp:96,n:6,need:[4,5,6]},
   {id:'e02',ch:'e',kind:'kick',title:'כל בעיטה על האש',story:'שבע בעיטות בגשם, והסמן מהיר מהבעיטה הראשונה.',wx:'rain',kp:84,n:7,hard:0,need:[5,6,7]},
-  {id:'e03',ch:'e',kind:'keep',title:'חומת הברזל',story:'עשר בעיטות של הטובים ביותר, בסערה.',wx:'gale-l',sh:86,n:10,need:[2,3,5]},
+  {id:'e03',ch:'e',kind:'keep',title:'חומת הברזל',story:'עשר בעיטות של הטובים ביותר, בסערה.',wx:'gale-l',sh:86,n:10,need:[1,2,3]},
   {id:'e04',ch:'e',kind:'duel',title:'ברגע האחרון של הכול',story:'הם מובילים בשער, בסערה ומול שוער ענק. אל תפספס.',wx:'gale-r',kp:92,sh:80,first:'b',pre:{a:'1110',b:'11011'},bonus:'save'}];
 
 export const byId=id=>SCENARIOS.find(s=>s.id===id)||null;
@@ -82,7 +82,7 @@ export const sidesFor=(s,mine,theirs)=>[tuned(mine,{shot:ME.shot,keep:ME.keep}),
 /** the rules of the stars, in words */
 export function starsText(s){const star=n=>'★'.repeat(n);
   if(s.kind==='duel')return [[1,'ניצחון בדו־קרב'],[2,'ניצחון בלי להחטיא אף בעיטה'],[3,'ואחרי זה: '+BONUS_TEXT[s.bonus]]].map(([n,t])=>({stars:n,text:t}));
-  const unit=s.kind==='kick'?'שערים':'הצלות';return s.need.map((g,i)=>({stars:i+1,text:`${g} ${g===1?(s.kind==='kick'?'שער':'הצלה'):unit} מתוך ${s.n}`}))}
+  const unit=s.kind==='kick'?'שערים':'הצלות';return s.need.map((g,i)=>({stars:i+1,text:g===0?'סיימת את כל הבעיטות':`${g} ${g===1?(s.kind==='kick'?'שער':'הצלה'):unit} מתוך ${s.n}`}))}
 /** the situation of a shoot-out in a line: the score and how many kicks each side has taken */
 export function situationLine(s){if(s.kind!=='duel')return `${s.n} בעיטות`;const d=presetDuel(s),sc=scoreOf(d);return `אתה ${sc.a} · הם ${sc.b} · בעיטות ${d.kicks.a.length}+${d.kicks.b.length}`}
 export const conditionLine=s=>weatherLine(weatherOf(s.wx))||'מזג אוויר בהיר';

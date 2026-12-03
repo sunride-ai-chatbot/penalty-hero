@@ -494,15 +494,15 @@ await step('watching a cup match: a friend with a bye sees the other two play ki
   assert.ok((await W.evaluate(()=>window.__sw)).every(x=>x===0),'watching does not count as a game of mine');
   await W.click('#panel [data-act=b]');await W.waitForSelector('#app[data-screen=cupbracket]',{timeout:20000});await ctx.close()});
 
-await step('training: one hub with three cards; goalkeeper mode (the scout speaks, ten kicks, saves counted); the scenarios (stars kept, a kicking one, a keeping one, a shoot-out that has already begun)',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await fillName(p,'מיכל');
+await step('training: one hub with three cards; goalkeeper mode (nobody tells where the ball goes, ten kicks, saves counted); the scenarios (stars kept, a kicking one, a keeping one, a shoot-out that has already begun)',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await fillName(p,'מיכל');
   await tile(p,'prac');await p.waitForSelector('#app[data-screen=train]');assert.deepEqual(await p.$$eval('.tcard b',b=>b.map(x=>x.textContent)),['תרגול יומי','מלך השוערים','האתגר']);
   const dive=async(zone)=>{await p.waitForFunction(()=>window.__ph&&window.__ph.arena._dive,null,{timeout:90000});const hint=await p.textContent('.ar-hint');await p.evaluate(z=>window.__ph.arena._dive(z),zone);return hint};
   const kick=async(x,y,m)=>{await p.waitForFunction(()=>window.__ph&&window.__ph.arena._kick,null,{timeout:90000});await p.evaluate(([x,y,m])=>window.__ph.arena._kick(x,y,m),[x,y,m])};
   const stats=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('ph.stats')||'{}'));const lit=sel=>p.$$eval(sel+' .stars i.on',b=>b.length);
-  // goalkeeper mode: ten kicks of the computer, the scout before each, the score is the saves
-  await p.click('.tcard[data-go=keep]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=keep]');assert.match(await p.textContent('.card .big'),/עוד לא שמרת/);assert.match(await p.textContent('.card'),/הסקאוט/);await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
+  // goalkeeper mode: ten kicks of the computer, a blind dive each time, the score is the saves
+  await p.click('.tcard[data-go=keep]');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=keep]');assert.match(await p.textContent('.card .big'),/עוד לא שמרת/);assert.match(await p.textContent('.card'),/כל בועט נוטה לפינה/);assert.doesNotMatch(await p.textContent('.card'),/סקאוט/);await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
   assert.match(await p.textContent('#who .role'),/אתה בשער/,'in goal, not kicking');const hints=[];for(let i=0;i<10;i++)hints.push(await dive(['L','R','DL','DR','UL','UR','C','L','R','DR'][i]));
-  assert.ok(hints.every(h=>/הסקאוט: .* אוהב לכוון ל/.test(h)),'the scout speaks before every kick: '+hints[0]);
+  assert.ok(hints.every(h=>/^אתה בשער: גרור/.test(h)&&!/סקאוט|אוהב לכוון/.test(h)),'nobody tells the keeper where the ball goes: '+hints[0]);
   await p.waitForSelector('#panel .res',{timeout:90000});const kp=await p.textContent('#panel');assert.match(kp,/(\d+ הצלות מתוך 10|בלי הצלות הפעם)/);assert.equal(await p.$$eval('.hud-row[data-side=a] .marks i',b=>b.length),10,'ten marks');
   let st=await stats();assert.deepEqual([st.keepRuns,st.faced,st.shots],[1,10,0],'ten kicks faced, none of them mine');assert.equal(st.keepBest,st.saves,'the saves of the session are the saves of the career so far');
   assert.ok(await p.$('#panel [data-act=again]')&&await p.$('#panel [data-act=home]'));await p.click('#panel [data-act=home]');await p.waitForSelector('#app[data-screen=train]');assert.match(await p.textContent('.tcard[data-go=keep] .st'),/שיא: \d+/);
@@ -527,9 +527,9 @@ await step('training: one hub with three cards; goalkeeper mode (the scout speak
   await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ph.stats')),c={};for(let i=1;i<=10;i++)c['w'+String(i).padStart(2,'0')]=3;c.m01=2;for(let i=3;i<=10;i++)c['m'+String(i).padStart(2,'0')]=2;s.camp={il:c};localStorage.setItem('ph.stats',JSON.stringify(s))});
   await p.reload();await p.waitForSelector(HOME);await tile(p,'challenge');await p.waitForSelector('#app[data-screen=camp]');assert.match(await p.textContent('.stg[data-stage=il] small'),/19 מתוך 30/);await p.click('.stg[data-stage=il]');await p.waitForSelector('#app[data-screen=scn]');assert.match(await p.textContent('#swapclub'),/מכבי תל אביב|מכבי/,'the club of the stage is remembered');
   assert.equal(await p.$$eval('.lvl.locked',b=>b.map(x=>x.dataset.id).join()),'g02,g03,g04,g05,g06,e01,e02,e03,e04','the keeper chapter opened with the last shoot-out; m02 is open and not yet passed');
-  // a keeping challenge: the scout again, five kicks, saves
-  await p.click('.lvl[data-id=g01]');await p.waitForSelector('#app[data-screen=scn-brief]');assert.match(await p.textContent('.brief'),/הסקאוט/);await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
-  for(let i=0;i<5;i++)assert.match(await dive(['L','R','DL','DR','UL'][i]),/הסקאוט:/);await p.waitForSelector('#panel .res',{timeout:90000});assert.match(await p.textContent('#panel'),/\d הצלות מתוך 5|הצלה מתוך 5/);
+  // a keeping challenge: blind, five kicks, saves; finishing them is the first star
+  await p.click('.lvl[data-id=g01]');await p.waitForSelector('#app[data-screen=scn-brief]');assert.doesNotMatch(await p.textContent('.brief'),/סקאוט/);assert.match(await p.textContent('.brief'),/מנחשים/);await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
+  for(let i=0;i<5;i++)assert.match(await dive(['L','R','DL','DR','UL'][i]),/^אתה בשער/);await p.waitForSelector('#panel .res',{timeout:90000});assert.match(await p.textContent('#panel'),/\d הצלות מתוך 5|הצלה מתוך 5/);
   st=await stats();assert.equal(st.camp.il.g01||0,await lit('#panel'));assert.equal(st.faced,15,'ten and five kicks faced');await p.click('#panel [data-act=home]');await p.waitForSelector('#app[data-screen=scn]');
   // a shoot-out that has already begun: the kicks of the preset are on the board from the first moment, then it is played to the end
   await p.click('.lvl[data-id=m02]');await p.waitForSelector('#app[data-screen=scn-brief]');assert.match(await p.textContent('.brief'),/אתה 2 · הם 2 · בעיטות 3\+3/);await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
@@ -558,7 +558,7 @@ await step('training: one hub with three cards; goalkeeper mode (the scout speak
 await step('the home ring: "the goalkeeper king" and "the challenge" are cards of their own and lead to the same screens as in the training hub (back and exit return home); the penalty king has no card, its table is a button on the stats page',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE+'?debug&view=2d');await fillName(p,'נועה');
   assert.equal(await p.$('.mtile[data-mode=king]'),null,'no penalty king card on the home ring');
   await tile(p,'keeper');await p.waitForSelector('.tile[data-country]');await p.click('[data-back]');await p.waitForSelector(HOME);
-  await tile(p,'keeper');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=keep]');assert.match(await p.textContent('#app'),/מלך השוערים/);assert.match(await p.textContent('.card'),/הסקאוט/);
+  await tile(p,'keeper');await pickClub(p,'il','il1','il:mta');await p.waitForSelector('#app[data-screen=keep]');assert.match(await p.textContent('#app'),/מלך השוערים/);assert.match(await p.textContent('.card'),/כל בועט נוטה לפינה/);
   await p.click('[data-back]');await p.waitForSelector(HOME);
   await tile(p,'challenge');await p.waitForSelector('#app[data-screen=camp]');assert.match(await p.textContent('#app'),/האתגר/);assert.equal(await p.$$eval('.stg.open',b=>b.length),1);await p.click('.stg[data-stage=il]');await p.click('.tile[data-club="il:mta"]');await p.waitForSelector('#app[data-screen=scn]');assert.ok(await p.$('.lvl[data-id=w01]'),'the challenges are listed');
   await p.click('[data-back]');await p.waitForSelector('#app[data-screen=camp]');await p.click('[data-back]');await p.waitForSelector(HOME);

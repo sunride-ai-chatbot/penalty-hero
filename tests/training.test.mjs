@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {SCENARIOS,CHAPTERS,MAX_STARS,ME,byId,inChapter,starsOfCount,starsOfDuel,presetDuel,duelOutcome,tuned,sidesFor,starsText,situationLine,conditionLine,BONUS_TEXT,kindName} from '../src/core/scenarios.js';
-import {KEEP_KICKS,HABIT,habitOf,tendKick,scoutLine,ZONE_HE} from '../src/core/keeper.js';
+import {KEEP_KICKS,HABIT,habitOf,tendKick} from '../src/core/keeper.js';
 import {emptyStats,parseStats,recordKeeper,recordScenario,scnStars,recordKick} from '../src/core/stats.js';
 import {MEDALS,medalsOf,freshMedals} from '../src/core/rewards.js';
 import {CONDITIONS} from '../src/core/weather.js';
@@ -16,7 +16,7 @@ test('thirty scenarios in four chapters, each with a story, conditions that exis
   for(const s of SCENARIOS){assert.match(s.id,/^[a-z]\d{2}$/,s.id);assert.equal(s.id[0],s.ch,s.id+' lives in its chapter');assert.ok(CHAPTERS.some(c=>c.id===s.ch));
     assert.ok(s.title.length>=3&&s.story.length>=20,s.id+' has a title and a story');assert.ok(CONDITIONS[s.wx],s.id+' has a condition that exists');assert.ok(['kick','keep','duel'].includes(s.kind));
     if(s.kind==='duel'){assert.ok(s.kp>=60&&s.sh>=60);assert.ok(BONUS_TEXT[s.bonus],s.id+' bonus');assert.ok(['a','b'].includes(s.first))}
-    else{assert.ok(Number.isInteger(s.n)&&s.n>=5&&s.n<=10,s.id+' kicks');assert.equal(s.need.length,3);assert.ok(s.need[0]>=1&&s.need[0]<s.need[1]&&s.need[1]<s.need[2]&&s.need[2]<=s.n,s.id+' the stars climb and can be reached: '+s.need);
+    else{assert.ok(Number.isInteger(s.n)&&s.n>=5&&s.n<=10,s.id+' kicks');assert.equal(s.need.length,3);assert.ok(s.need[0]>=(s.kind==='keep'?0:1)&&s.need[0]<s.need[1]&&s.need[1]<s.need[2]&&s.need[2]<=s.n,s.id+' the stars climb and can be reached: '+s.need);
       assert.ok(s.kind==='kick'?s.kp>=60:s.sh>=60,s.id+' skill')}}
   for(const c of CHAPTERS)assert.ok(inChapter(c.id).length>=4,c.id);assert.equal(byId('w01').id,'w01');assert.equal(byId('zz'),null);
   assert.ok(inChapter('g').every(s=>s.kind==='keep'),'the goalkeeper chapter is all keeping');assert.ok(inChapter('w').every(s=>s.kind==='kick'));assert.ok(inChapter('m').every(s=>s.kind==='duel'))});
@@ -48,7 +48,7 @@ test('after a preset the outcome counts only what I did from there: my misses, t
   const o=duelOutcome(s,d);assert.equal(o.kicks,9);assert.equal(o.misses,0);assert.equal(o.conceded,0);assert.equal(d.winner,'a');assert.equal(o.won,true);
   assert.equal(starsOfDuel(s,{...o,saves:0}),3,'won inside the ten kicks, none missed: the quick bonus')});
 test('the rules of the stars are told in words, and the situation of a shoot-out in a line',()=>{
-  const t=starsText(byId('w01'));assert.deepEqual(t.map(x=>x.stars),[1,2,3]);assert.match(t[0].text,/3 שערים מתוך 5/);assert.match(starsText(byId('g01'))[0].text,/הצלה מתוך 5/);assert.match(starsText(byId('g01'))[1].text,/2 הצלות/);
+  const t=starsText(byId('w01'));assert.deepEqual(t.map(x=>x.stars),[1,2,3]);assert.match(t[0].text,/3 שערים מתוך 5/);assert.equal(starsText(byId('g01'))[0].text,'סיימת את כל הבעיטות');assert.match(starsText(byId('g01'))[1].text,/1 הצלה מתוך 5/);assert.match(starsText(byId('g01'))[2].text,/2 הצלות/);assert.match(starsText(byId('g05'))[0].text,/1 הצלה מתוך 8/);
   const m=starsText(byId('m01'));assert.match(m[0].text,/ניצחון/);assert.match(m[2].text,/הצלה/);assert.equal(situationLine(byId('m01')),'אתה 3 · הם 4 · בעיטות 4+5');assert.equal(situationLine(byId('w01')),'5 בעיטות');
   assert.match(conditionLine(byId('w05')),/רוח חזקה/);assert.equal(conditionLine({wx:'clear'}),'מזג אוויר בהיר');assert.deepEqual([byId('w01'),byId('g01'),byId('m01')].map(kindName),['אתה בועט','אתה בשער','דו־קרב'])});
 
@@ -64,9 +64,9 @@ test('by simulation: one star is within reach of a casual player, three stars ar
   const avg=k=>Object.values(table.decent).reduce((t,v)=>t+v[k],0)/30;assert.ok(avg(0)>.5&&avg(0)<.95,'on average a good player passes most of them: '+avg(0));assert.ok(avg(2)<.3,'and three stars stay rare: '+avg(2))});
 
 /* ---------- goalkeeper mode ---------- */
-test('a taker has one habit, the same everywhere, and the scout tells it in words',()=>{
+test('a taker has one habit, the same everywhere, and nobody announces it',()=>{
   for(const id of ['a','b','c','il:x:1','p77'])assert.equal(habitOf(id),habitOf(id));const seen=new Set();for(let i=0;i<80;i++)seen.add(habitOf('p'+i));assert.ok(seen.size>=5,'the habits vary: '+[...seen]);
-  for(const z of seen)assert.ok(ZONE_HE[z]&&ZONE[z],z);const line=scoutLine({id:'p3',he:'דני כהן'});assert.match(line,/הסקאוט: דני כהן אוהב לכוון ל/);assert.ok(line.includes(ZONE_HE[habitOf('p3')]));assert.equal(KEEP_KICKS,10)});
+  for(const z of seen)assert.ok(ZONE[z],z);assert.equal(KEEP_KICKS,10)});
 test('the computer follows the habit with the chance it is given: always, never, and about as often as HABIT in between',()=>{
   const taker={id:'p9',shot:76},z=habitOf('p9'),rng=makeRng('tend');
   for(let i=0;i<40;i++){assert.equal(tendKick(taker,rng,null,1).zone,z);assert.equal(tendKick(taker,rng,null,0).habit,false)}
@@ -97,12 +97,17 @@ function stage({dive={x:-2.6,y:1.2},kick=null}={}){const log={flash:[],hints:[],
     async askDive(){return {d:dive,auto:false}},async askKick(){return kick||{aim:{x:2.6,y:1.9},meter:.73,curl:0,feint:false}},async play(r,{onResult}){onResult&&onResult()},async replay(){},async celebrate(){}};
   const hud={turn(){},solo(x){log.solo.push(x)},last(x){log.last.push(x)},marks(d){log.marks.push(d.log.length)}};return {arena,hud,log,audio:null}}
 const fakeSides=()=>{const mk=(id,shot,keep)=>({club:{id},order:Array.from({length:11},(_,i)=>({id:id+i,he:'שחקן '+i,no:i+1,shot})),keeper:{id:id+'k',he:'שוער',no:1,keep}});return {a:mk('a',78,78),b:mk('b',72,72)}};
-test('goalkeeper runner: ten kicks by the computer, each told by the scout; the marks are saves, goals and balls that missed by themselves',async()=>{
+test('goalkeeper runner: ten kicks by the computer, no scout; the marks are saves, goals and balls that missed by themselves',async()=>{
   const {arena,hud,log}=stage();const sides=fakeSides();const res=await runKeeper({arena,audio:null,sides,hud,seed:'k1',n:KEEP_KICKS,wx:null});
   assert.equal(res.kicks,10);assert.equal(res.marks.length,10);assert.ok(res.marks.every(v=>[0,1,2].includes(v)));assert.equal(res.saves,res.marks.filter(v=>v===1).length);
-  assert.equal(log.scenes,10);assert.equal(log.hints.filter(h=>h.startsWith('הסקאוט:')).length,10,'the scout speaks before every kick');
+  assert.equal(log.scenes,10);assert.equal(log.hints.filter(h=>/הסקאוט|אוהב לכוון/.test(h)).length,0,'nobody tells the keeper where the ball will go');assert.equal(log.hints.filter(h=>h.startsWith('אתה בשער')).length,10,'only the instruction, before every kick');
   assert.equal(log.last.length,10);assert.ok(log.last.every(x=>x.iKick===false),'every kick is one I keep');assert.equal(log.solo.at(-1).score,res.saves);assert.equal(log.solo.at(-1).total,10);
   const again=await runKeeper({arena:stage().arena,audio:null,sides,hud:stage().hud,seed:'k1',n:KEEP_KICKS});assert.deepEqual(again.marks,res.marks,'the same seed, the same ten kicks')});
+test('a keeper challenge whose first star is just taking the kicks says so; the others count saves',()=>{
+  const g=byId('g01');assert.deepEqual(g.need,[0,1,2]);const t=starsText(g);assert.equal(t[0].text,'סיימת את כל הבעיטות');assert.equal(t[1].text,'1 הצלה מתוך 5');assert.equal(t[2].text,'2 הצלות מתוך 5');
+  assert.equal(starsOfCount(g.need,0),1,'no save: one star');assert.equal(starsOfCount(g.need,1),2,'one save passes');assert.equal(starsOfCount(g.need,2),3);
+  for(const id of ['g01','g02','g03','g04','g05','g06','e03']){const k=byId(id);assert.ok(!/סקאוט/.test(k.story),id+' mentions no scout')}
+});
 test('series runner: n kicks of mine, the pressure from the chosen kick on, a fixed keeper',async()=>{
   const {arena,hud,log}=stage();const sides=fakeSides();const pressures=[];const a2={...arena,pressure(v){pressures.push(v)}};
   const res=await runSeries({arena:a2,audio:null,sides,hud,seed:'s1',n:5,label:'x',hard:2});assert.equal(res.kicks,5);assert.equal(res.marks.length,5);assert.equal(res.goals,res.marks.filter(Boolean).length);

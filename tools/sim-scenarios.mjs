@@ -6,12 +6,13 @@ import {recordKick,turnOf,pressureOf} from '../src/core/duel.js';
 import {weatherOf} from '../src/core/weather.js';
 import {tendKick,habitOf} from '../src/core/keeper.js';
 
-export const PROFILES={casual:{sd:.085,aimSd:.45,follow:.5,lean:0},decent:{sd:.05,aimSd:.3,follow:.8,lean:.8},expert:{sd:.028,aimSd:.2,follow:1,lean:.8}};
+/** follow: how often the keeper remembers the taker's habit (nobody announces it: a casual player only guesses, a dedicated one has learned some of the takers) */
+export const PROFILES={casual:{sd:.085,aimSd:.45,follow:0,lean:0},decent:{sd:.05,aimSd:.3,follow:.2,lean:.8},expert:{sd:.028,aimSd:.2,follow:.5,lean:.8}};
 const SPOTS=[[-2.9,1.9],[2.9,1.9],[-2.95,.5],[2.95,.5],[-3,1.2],[3,1.2]];
 /** the player's kick: a corner, a release near the white window, a wind allowance he learned */
 export function playerKick(P,rng,wx){const [x,y]=SPOTS[Math.floor(rng()*SPOTS.length)],lean=-(wx?.drift||0)*P.lean;
   return {aim:{x:clamp(x+lean+gauss(rng)*P.aimSd,-4.6,4.6),y:clamp(y+gauss(rng)*P.aimSd*.6,.15,3)},meter:clamp(METER_CENTER+gauss(rng)*P.sd,.3,1),curl:0,feint:false}}
-/** the keeper: follows the scout's tip with the chance `follow`, else a guess like the computer's own dive */
+/** the keeper: dives to the taker's habit when he remembers it (the chance `follow`), else a guess like the computer's own dive */
 export function playerDive(P,rng,taker=null){if(taker&&rng()<P.follow){const z=ZONE[habitOf(taker.id)];return {x:z[0],y:z[1]}}return aiDive(70,rng)}
 
 export function playScenario(s,P,seed){const rng=makeRng(seed),wx=weatherOf(s.wx,true),me={shot:ME.shot,keep:ME.keep},th={shot:s.sh||76,keep:s.kp||72};let n=0;const seedOf=()=>seed+':'+(n++);

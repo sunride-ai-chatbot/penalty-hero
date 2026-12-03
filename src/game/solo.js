@@ -5,7 +5,7 @@ import {resolveKick,aiDive,makeRng,resultWord,overTheBar,makeCallBag,clamp,leftF
 import {kitsFor,shirtName} from '../data/catalog.js';
 import {SESSION,KEEPER_STAYS,pickTargets,scoreKick,summarize} from '../core/practice.js';
 import {DAILY_KICKS,DAILY_PASS,canStillPass} from '../core/stats.js';
-import {tendKick,scoutLine,HABIT} from '../core/keeper.js';
+import {tendKick,HABIT} from '../core/keeper.js';
 const sleep=(ms,signal)=>new Promise((res,rej)=>{if(signal?.aborted)return rej(Object.assign(new Error('aborted'),{name:'AbortError'}));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);res()},ms);const stop=()=>{clearTimeout(t);rej(Object.assign(new Error('aborted'),{name:'AbortError'}))};signal?.addEventListener('abort',stop,{once:true})});
 const aborted=()=>Object.assign(new Error('aborted'),{name:'AbortError'});
 const callBag=makeCallBag();
@@ -71,13 +71,13 @@ export async function runSeries({arena,audio,sides,hud,signal,seed='sc:'+Math.fl
     marks.push(r.out==='goal'?1:0);if(r.out==='goal')goals++;hud.solo({marks,best:0,label,total:n});await sleep(i===n-1?600:800,signal)}
   return {goals,marks,kicks:n}}
 
-/** One kick of the computer's at my goal: the scout tells the taker's habit, I drag the ring to where my keeper will go, and the ball is resolved by the same resolveKick(). */
+/** One kick of the computer's at my goal: I drag the ring to where my keeper will go, and the ball is resolved by the same resolveKick(). */
 export async function saveKick({arena,audio,hud,T,G,taker,keeper,n,seed,rng,pressure=0,signal,timeDive=7000,wx=null,tell=HABIT}){
   const kits=kitsFor(T,G);hud.turn({turn:{k:n,side:'b',keeperSide:'a',index:n,sudden:false},taker,keeper,iKick:false,duel:{kicks:{a:[],b:[]},log:[],winner:null,first:'b'},takerSide:T,keeperSide:G});
   const ok=await arena.scene({...kits,name:shirtName(taker),number:taker.no,gkNumber:keeper.no,pid:taker.id,left:leftFooted(taker.id),mood:moodOf(G.club.id)});
   if(signal?.aborted)throw aborted();if(!ok)throw new Error('התמונה לא נטענה');
   arena.info({taker:`${taker.he} #${taker.no} (${taker.shot})`,dive:'',how:''});arena.pressure(pressure);audio?.whistle();
-  arena.role({iKick:false,keeperTag:'אתה בשער'});arena.hint(scoutLine(taker)+'. גרור את העיגול למקום הזינוק ושחרר');
+  arena.role({iKick:false,keeperTag:'אתה בשער'});arena.hint('אתה בשער: גרור את העיגול למקום הזינוק ושחרר');
   const c=await arena.askDive({timeMs:timeDive,signal});if(signal?.aborted)throw aborted();
   const k=tendKick(taker,rng,wx,tell),result=resolveKick({aim:k.aim,meter:k.meter,shotSkill:taker.shot,keeperSkill:keeper.keep,dive:c.d,curl:k.curl||0,feint:!!k.feint,rng:makeRng(String(seed)),wx});
   arena.hint('');arena.roleOff();arena.pressure(0);arena.info({dive:result.keeper.dir,how:`${result.how} x${result.x} y${result.y} p${result.power}`});

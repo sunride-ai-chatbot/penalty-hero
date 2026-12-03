@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {STAGES,PASS,stageOpen,stageDone,levelOpen,levelState,stageState,currentStage,passedIn,stagesDone,starsOfStage,nextStage,starsIn} from '../src/core/campaign.js';
+import {STAGES,PASS,stageOpen,stageDone,levelOpen,levelState,stageState,currentStage,passedIn,stagesDone,starsOfStage,nextStage,starsIn,pctOf,journeyPercent,stageSummary,finaleText} from '../src/core/campaign.js';
 import {SCENARIOS} from '../src/core/scenarios.js';
 import {emptyStats,parseStats,recordScenario,scnStars} from '../src/core/stats.js';
 
@@ -66,3 +66,22 @@ test('every challenge has its picture: a real, light webp in assets/challenges',
     assert.equal(buf.slice(0,4).toString(),'RIFF',s.id);assert.equal(buf.slice(8,12).toString(),'WEBP',s.id);assert.ok(buf.length>8000&&buf.length<90000,s.id+' is a picture, and light: '+buf.length)}
   assert.equal(fs.readdirSync(new URL('../assets/challenges/',import.meta.url)).length,SCENARIOS.length,'no stray files');
 });
+
+test('the finale: the score is a share of three stars everywhere, only a perfect one is 100, and the thirty tiles are in the order of the list',()=>{
+  assert.equal(pctOf(0,90),0);assert.equal(pctOf(60,90),67);assert.equal(pctOf(89,90),99,'one star short is not 100');assert.equal(pctOf(90,90),100);assert.equal(pctOf(5,0),0,'no division by nothing');
+  const st=emptyStats();passAll(st,'il',2);let sum=stageSummary(st,'il');
+  assert.equal(sum.stars,60);assert.equal(sum.max,90);assert.equal(sum.pct,67,'passing everything with two stars is two thirds');assert.equal(sum.left,30);assert.equal(sum.perfect,false);assert.equal(sum.done,true);
+  assert.deepEqual(sum.tiles.map(t=>t.id),SCENARIOS.map(s=>s.id));assert.deepEqual(sum.tiles.map(t=>t.n),SCENARIOS.map((_,i)=>i+1));assert.ok(sum.tiles.every(t=>t.stars===2));
+  recordScenario(st,'w03',3,'il');recordScenario(st,'g02',3,'il');sum=stageSummary(st,'il');assert.equal(sum.stars,62);assert.equal(sum.pct,69);assert.equal(sum.tiles.find(t=>t.id==='w03').stars,3);
+  passAll(st,'il',3);sum=stageSummary(st,'il');assert.equal(sum.pct,100);assert.equal(sum.perfect,true);assert.equal(sum.left,0);
+  assert.equal(stageSummary(emptyStats(),'en').pct,0,'a country that was not played');assert.equal(stageSummary(emptyStats(),'en').done,false);
+  const other=emptyStats();passAll(other,'il',2);passAll(other,'en',3);assert.equal(stageSummary(other,'il').pct,67,'a country keeps its own stars');assert.equal(stageSummary(other,'en').pct,100)});
+test('the whole journey as a percent, and the line that travels with the picture',()=>{
+  const st=emptyStats();assert.equal(journeyPercent(st),0);for(const g of STAGES)passAll(st,g.id,2);assert.equal(journeyPercent(st),67);
+  passAll(st,'cl',3);assert.equal(journeyPercent(st),70,'630 of 900');
+  const line=finaleText('נועה','ישראל',stageSummary(st,'il'));assert.equal(line,'נועה · סיימתי את ישראל ב־Penalty Hero עם 67% מהציון המקסימלי (60 מתוך 90 כוכבים). תנסו לנצח אותי.');
+  assert.ok(!/^ · /.test(finaleText('','ישראל',stageSummary(st,'il'))),'no name, no dangling dot')});
+test('the three cards of the training hub have their pictures: light webp banners in assets/hub',()=>{
+  for(const id of ['prac','keep','scn']){const buf=fs.readFileSync(new URL(`../assets/hub/${id}.webp`,import.meta.url));
+    assert.equal(buf.slice(0,4).toString(),'RIFF',id);assert.equal(buf.slice(8,12).toString(),'WEBP',id);assert.ok(buf.length>8000&&buf.length<90000,id+' is a picture, and light: '+buf.length)}
+  assert.deepEqual(fs.readdirSync(new URL('../assets/hub/',import.meta.url)).sort(),['keep.webp','prac.webp','scn.webp'],'no stray files')});

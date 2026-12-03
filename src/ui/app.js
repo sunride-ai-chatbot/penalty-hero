@@ -375,7 +375,7 @@ export function startApp(root,{audio,haptics=null}){
   if(debug)window.__cloud=cloud;
   const watch=watchFeature({S,show,top,esc,toast,clubById,loadSquad,buildSide,cleanName,game,intro,getTransport,forgetLink});
   const wrapped=wrappedFeature({S,show,top,ASSET,debug,clubById,intro,back:()=>statsScreen()});
-  const train=trainFeature({S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,practiceDone,pickIn:picker,catalog:getCatalog,store,asset:ASSET});
+  const train=trainFeature({S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,practiceDone,pickIn:picker,catalog:getCatalog,store,asset:ASSET,debug});
   const settings=settingsFeature({S,show,top,store,intro,audio,haptics,toast,setName,muteIcon,cloud});
   const cupDone=won=>{recordCup(S.stats,won);saveStats();const f=cab.lines(cab.fresh());if(f.length)toast(f.join(' · '),4800)};
   const cup=cupFeature({fx,cupDone,S,show,top,crestOf,toast,store,getCatalog,clubById,loadSquad,buildSide,cleanName,nameOrDefault,inviter,hostWeather:()=>lookWx().id,setName,intro,game,keepAwake,audio,RULES_VERSION,loadTransport,pickClub:picker});

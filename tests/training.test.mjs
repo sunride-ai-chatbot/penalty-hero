@@ -12,14 +12,19 @@ import {PROFILES,playScenario} from '../tools/sim-scenarios.mjs';
 
 /* ---------- the data ---------- */
 test('thirty scenarios in four chapters, each with a story, conditions that exist and the numbers its kind needs',()=>{
-  assert.equal(SCENARIOS.length,30);assert.equal(MAX_STARS,90);assert.equal(new Set(SCENARIOS.map(s=>s.id)).size,30);assert.deepEqual(CHAPTERS.map(c=>c.id),['w','m','g','e']);
-  for(const s of SCENARIOS){assert.match(s.id,/^[a-z]\d{2}$/,s.id);assert.equal(s.id[0],s.ch,s.id+' lives in its chapter');assert.ok(CHAPTERS.some(c=>c.id===s.ch));
+  assert.equal(SCENARIOS.length,30);assert.equal(MAX_STARS,90);assert.equal(new Set(SCENARIOS.map(s=>s.id)).size,30);assert.deepEqual(CHAPTERS.map(c=>c.id),['w','m','e','g'],'the goalkeeper chapter is the last');
+  for(const s of SCENARIOS){assert.match(s.id,/^[a-z]\d{2}$/,s.id);assert.ok(s.id[0]===s.ch||s.id==='e03',s.id+' lives in its chapter (e03 keeps its saved id but is a goalkeeper challenge)');assert.ok(CHAPTERS.some(c=>c.id===s.ch));
     assert.ok(s.title.length>=3&&s.story.length>=20,s.id+' has a title and a story');assert.ok(CONDITIONS[s.wx],s.id+' has a condition that exists');assert.ok(['kick','keep','duel'].includes(s.kind));
     if(s.kind==='duel'){assert.ok(s.kp>=60&&s.sh>=60);assert.ok(BONUS_TEXT[s.bonus],s.id+' bonus');assert.ok(['a','b'].includes(s.first))}
     else{assert.ok(Number.isInteger(s.n)&&s.n>=5&&s.n<=10,s.id+' kicks');assert.equal(s.need.length,3);assert.ok(s.need[0]>=(s.kind==='keep'?0:1)&&s.need[0]<s.need[1]&&s.need[1]<s.need[2]&&s.need[2]<=s.n,s.id+' the stars climb and can be reached: '+s.need);
       assert.ok(s.kind==='kick'?s.kp>=60:s.sh>=60,s.id+' skill')}}
-  for(const c of CHAPTERS)assert.ok(inChapter(c.id).length>=4,c.id);assert.equal(byId('w01').id,'w01');assert.equal(byId('zz'),null);
+  for(const c of CHAPTERS)assert.ok(inChapter(c.id).length>=3,c.id);assert.deepEqual(CHAPTERS.map(c=>inChapter(c.id).length),[10,10,3,7]);assert.equal(byId('w01').id,'w01');assert.equal(byId('zz'),null);
   assert.ok(inChapter('g').every(s=>s.kind==='keep'),'the goalkeeper chapter is all keeping');assert.ok(inChapter('w').every(s=>s.kind==='kick'));assert.ok(inChapter('m').every(s=>s.kind==='duel'))});
+test('all seven goalkeeper challenges are the last of the thirty (saving takes luck), and the iron wall ends the list',()=>{
+  const kinds=SCENARIOS.map(s=>s.kind),first=kinds.indexOf('keep');
+  assert.equal(first,23,'twenty-three challenges of kicking and shoot-outs come first');assert.ok(kinds.slice(first).every(k=>k==='keep'),'from there on, only keeping');assert.equal(kinds.filter(k=>k==='keep').length,7);
+  assert.equal(SCENARIOS.at(-1).id,'e03');assert.deepEqual(SCENARIOS.slice(first).map(s=>s.id),['g01','g02','g03','g04','g05','g06','e03']);
+  assert.ok(SCENARIOS.slice(first).every(s=>s.ch==='g'),'one chapter, so the list shows them together');assert.equal(SCENARIOS[first-1].id,'e04','the last of the others opens the first save')});
 test('every shoot-out preset is a real state that is not over yet, and the side to move can be played',()=>{
   for(const s of SCENARIOS.filter(x=>x.kind==='duel')){const d=presetDuel(s);assert.equal(d.winner,null,s.id);assert.equal(d.log.length,s.pre.a.length+s.pre.b.length);assert.equal(d.kicks.a.length,s.pre.a.length);assert.equal(d.kicks.b.length,s.pre.b.length);
     assert.ok(/^[01]+$/.test(s.pre.a+s.pre.b));const diff=s.first==='a'?s.pre.a.length-s.pre.b.length:s.pre.b.length-s.pre.a.length;assert.ok(diff===0||diff===1,s.id+' kicks alternate');

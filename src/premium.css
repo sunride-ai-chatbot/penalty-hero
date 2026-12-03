@@ -334,12 +334,14 @@ button{-webkit-tap-highlight-color:transparent}
 .stars i{font-style:normal;color:#5b6573;text-shadow:none}.stars i.on{color:var(--gold);text-shadow:0 0 8px rgba(233,196,106,.55)}
 .stars.big{justify-content:center;font-size:44px;gap:6px;margin:2px 0 6px}
 .tcards{display:grid;gap:12px}
-.tcard{display:flex;align-items:center;gap:14px;width:100%;min-height:92px;padding:14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:start;box-shadow:0 8px 22px rgba(0,0,0,.28)}
+/* the three ways to train: a picture each, the title and what it is on the picture, the state in a chip */
+.tcard{position:relative;overflow:hidden;display:block;width:100%;aspect-ratio:2/1;padding:0;border-radius:20px;border:1.5px solid rgba(222,176,72,.55);background:#06090c;color:var(--ink);text-align:start;box-shadow:0 10px 26px rgba(0,0,0,.4)}
 .tcard:active{transform:scale(.985);border-color:var(--go)}
-.tcard .ico{flex:none;width:58px;height:58px;display:grid;place-items:center;border-radius:16px;background:rgba(233,196,106,.1);border:1px solid rgba(233,196,106,.28)}
-.tcard .tx{flex:1;min-width:0}.tcard b{display:block;font-size:20px;font-weight:800}.tcard small{display:block;margin-top:3px;color:var(--muted);font-size:14px;line-height:1.35}
-.tcard .st{flex:none;display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;background:rgba(198,242,78,.12);border:1px solid rgba(198,242,78,.4);color:var(--go);font-size:13.5px;font-weight:700;white-space:nowrap}
-.tcard[aria-disabled=true]{opacity:.62}
+.tcard .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.tcard .scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,6,10,.05) 30%,rgba(4,6,10,.9) 100%)}
+.tcard .tx{position:absolute;inset-inline:16px;bottom:12px}.tcard b{display:block;font-size:24px;font-weight:900;color:#fff7e2;text-shadow:0 2px 10px rgba(0,0,0,.85)}.tcard small{display:block;margin-top:3px;color:#eadfc6;font-size:14px;line-height:1.35;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+.tcard .st{position:absolute;top:10px;inset-inline-end:10px;display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;background:rgba(8,14,10,.74);border:1px solid rgba(198,242,78,.5);color:var(--go);font-size:13.5px;font-weight:800;white-space:nowrap;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.tcard[aria-disabled=true]{opacity:.7}.tcard[aria-disabled=true] .bg{filter:grayscale(.75) brightness(.8)}
 .chapter{margin:0 0 18px}.chapter h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 2px 10px;font-size:19px}.chapter h2 small{color:var(--muted);font-size:13.5px;font-weight:500}
 .lvls{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .lvl{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:0;overflow:hidden;border-radius:16px;border:1.5px solid var(--line);background:rgba(5,8,12,.7);color:var(--ink);text-align:start}
@@ -394,3 +396,22 @@ button{-webkit-tap-highlight-color:transparent}
 /* a result that is taller than a small phone scrolls instead of losing its buttons (where "safe" centring is not known the panel stays as it was) */
 .panel{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}.panel>*{align-self:safe center}
 .bet-res .btn{min-height:46px;font-size:18px;margin-top:8px}
+
+/* the finale popup of a country: confetti, the score out of the best possible, the thirty pictures with their stars, the share button */
+.fin-ov{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-start;justify-content:center;padding:calc(var(--sat,0px) + 16px) 14px calc(var(--sab,0px) + 16px);overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 50% 28%,#163e2a 0%,#080e0c 62%,#040708 100%)}
+.fin-ov .rv-conf{position:fixed}
+.fin-box{position:relative;z-index:3;width:min(100%,380px);margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.fin-box .vbig{width:62px;height:62px;margin:0;font-size:40px;border-width:3px}
+.fin-box h2{margin:2px 0 0;font-size:25px;font-weight:900;color:#fff7e2}
+.fin-pct{display:grid;justify-items:center;margin:2px 0 0}
+.fin-pct b{font-size:74px;line-height:1.05;font-weight:900;font-style:italic;background:linear-gradient(180deg,#fff3bd,#ebc055 55%,#a8741f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 10px rgba(0,0,0,.5))}
+.fin-pct span{font-size:17px;font-weight:700;color:#fff7e2}
+.fin-sub{margin:0;font-size:14px;line-height:1.4;color:#d8d1bc}.fin-sub.gold{color:#e6c88c;font-weight:800}
+.fin-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:100%;margin:8px 0 4px}
+.ft{position:relative;display:block;aspect-ratio:1;border-radius:7px;overflow:hidden;border:1px solid rgba(222,176,72,.4);background:#0b0e14}.ft.s3{border-color:#e9c46a;box-shadow:0 0 8px rgba(233,196,106,.45)}
+.ft img{display:block;width:100%;height:100%;object-fit:cover}
+.ft .st{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:1px;padding:9px 0 2px;background:linear-gradient(180deg,transparent,rgba(4,6,10,.9));font-size:8.5px;line-height:1}
+.ft .st i{font-style:normal;color:rgba(255,255,255,.28)}.ft .st i.on{color:#f6c945}
+.fin-btns{display:grid;gap:8px;width:100%;margin-top:4px}.fin-btns .btn{width:100%;min-height:50px}
+.fin-ov .res-status{margin:4px 0 0;min-height:1em;text-align:center;font-size:13px;color:#e9dcc0}
+#finbtn{margin:0 0 14px}

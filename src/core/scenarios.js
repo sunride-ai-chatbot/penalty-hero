@@ -11,8 +11,8 @@ import {weatherOf,weatherLine} from './weather.js';
 export const CHAPTERS=[
   {id:'w',name:'מזג אוויר',sub:'רוח, גשם וערפל · אתה בועט'},
   {id:'m',name:'ברגע האמת',sub:'דו־קרב שכבר התחיל · אתה מכריע'},
-  {id:'g',name:'בין הקורות',sub:'אתה בשער'},
-  {id:'e',name:'מומחים',sub:'שוער ענק ותנאים קשים'}];
+  {id:'e',name:'מומחים',sub:'שוער ענק ותנאים קשים'},
+  {id:'g',name:'בין הקורות',sub:'אתה בשער · ניחוש ומזל, לכן בסוף'}];
 
 /* the skills that are the same for everybody: my takers, my keeper */
 export const ME={shot:78,keep:78};
@@ -41,6 +41,10 @@ export const SCENARIOS=[
   {id:'m08',ch:'m',kind:'duel',title:'הארכה בסערה',story:'שוויון 3:3 אחרי חמש לכל צד, ואתה פותח את ההכרעה. הרוח לא עוזרת.',wx:'gale-l',kp:74,sh:78,first:'a',pre:{a:'11010',b:'01110'},bonus:'clean'},
   {id:'m09',ch:'m',kind:'duel',title:'שוער רציני',story:'שוויון אחרי ארבע בעיטות לכל צד, מול שוער חזק. מכריעים בחמישית.',wx:'clear',kp:88,sh:76,first:'a',pre:{a:'1101',b:'1101'},bonus:'quick'},
   {id:'m10',ch:'m',kind:'duel',title:'הקרב על העליונה',story:'שוויון אחרי שלוש בעיטות, בערפל ומול שוער חזק.',wx:'mist',kp:84,sh:78,first:'a',pre:{a:'110',b:'101'},bonus:'quick'},
+  /* ---- e: experts: the kickers and the shoot-out ---- */
+  {id:'e01',ch:'e',kind:'kick',title:'השוער הכי טוב בעולם',story:'שש בעיטות מול שוער שקשה לעבור.',wx:'clear',kp:96,n:6,need:[4,5,6]},
+  {id:'e02',ch:'e',kind:'kick',title:'כל בעיטה על האש',story:'שבע בעיטות בגשם, והסמן מהיר מהבעיטה הראשונה.',wx:'rain',kp:84,n:7,hard:0,need:[5,6,7]},
+  {id:'e04',ch:'e',kind:'duel',title:'ברגע האחרון של הכול',story:'הם מובילים בשער, בסערה ומול שוער ענק. אל תפספס.',wx:'gale-r',kp:92,sh:80,first:'b',pre:{a:'1110',b:'11011'},bonus:'save'},
   /* ---- g: in goal: nobody tells where the ball goes (each taker leans to one corner), so a save is hard to come by: the first star of the short ones is just taking the kicks, and one save passes ---- */
   {id:'g01',ch:'g',kind:'keep',title:'ההצלה הראשונה',story:'חמש בעיטות של מחשב. מנחשים לאן כל אחד יבעט. הצלה אחת מספיקה כדי לעבור.',wx:'clear',sh:66,n:5,need:[0,1,2]},
   {id:'g02',ch:'g',kind:'keep',title:'קשה לראות',story:'שש בעיטות בערפל. אי אפשר לראות, אז מנחשים.',wx:'mist',sh:66,n:6,need:[0,1,2]},
@@ -48,11 +52,8 @@ export const SCENARIOS=[
   {id:'g04',ch:'g',kind:'keep',title:'חלוצים מקצוענים',story:'שש בעיטות של חלוצים טובים. כל הצלה היא הישג.',wx:'clear',sh:84,n:6,need:[0,1,2]},
   {id:'g05',ch:'g',kind:'keep',title:'גשם בשער',story:'שמונה בעיטות על הקרקע הרטובה.',wx:'rain',sh:72,n:8,need:[1,2,3]},
   {id:'g06',ch:'g',kind:'keep',title:'עשר בעיטות',story:'סבב שלם מול חלוצים חזקים. הצלות לא באות בקלות.',wx:'clear',sh:78,n:10,need:[1,2,3]},
-  /* ---- e: experts ---- */
-  {id:'e01',ch:'e',kind:'kick',title:'השוער הכי טוב בעולם',story:'שש בעיטות מול שוער שקשה לעבור.',wx:'clear',kp:96,n:6,need:[4,5,6]},
-  {id:'e02',ch:'e',kind:'kick',title:'כל בעיטה על האש',story:'שבע בעיטות בגשם, והסמן מהיר מהבעיטה הראשונה.',wx:'rain',kp:84,n:7,hard:0,need:[5,6,7]},
-  {id:'e03',ch:'e',kind:'keep',title:'חומת הברזל',story:'עשר בעיטות של הטובים ביותר, בסערה.',wx:'gale-l',sh:86,n:10,need:[1,2,3]},
-  {id:'e04',ch:'e',kind:'duel',title:'ברגע האחרון של הכול',story:'הם מובילים בשער, בסערה ומול שוער ענק. אל תפספס.',wx:'gale-r',kp:92,sh:80,first:'b',pre:{a:'1110',b:'11011'},bonus:'save'}];
+  /* the last of the thirty: the id stays e03 (stars are saved under it) but it is a goalkeeper challenge, so it ends the list with the others */
+  {id:'e03',ch:'g',kind:'keep',title:'חומת הברזל',story:'עשר בעיטות של הטובים ביותר, בסערה.',wx:'gale-l',sh:86,n:10,need:[1,2,3]}];
 
 export const byId=id=>SCENARIOS.find(s=>s.id===id)||null;
 export const inChapter=ch=>SCENARIOS.filter(s=>s.ch===ch);

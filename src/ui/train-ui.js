@@ -4,10 +4,11 @@ import {esc,flagSVG} from './crest.js';
 import {ic} from './icons.js';
 import {runKeeper,runSeries} from '../game/solo.js';
 import {runDuel} from '../game/match.js';
+import {openFinale} from './finale-ui.js';
 import {recordKeeper,recordScenario,dayKey} from '../core/stats.js';
 import {weatherOf} from '../core/weather.js';
 import {KEEP_KICKS} from '../core/keeper.js';
-import {STAGES,PASS,stageById,stageIndex,starsIn,passedIn,stageDone,stageOpen,stageState,stagesDone,levelOpen,levelState,starsOfStage,nextStage} from '../core/campaign.js';
+import {STAGES,PASS,stageById,stageIndex,starsIn,passedIn,stageDone,stageOpen,stageState,stagesDone,levelOpen,levelState,starsOfStage,nextStage,stageSummary} from '../core/campaign.js';
 import {SCENARIOS,CHAPTERS,ME,byId,inChapter,kindName,starsText,starsOfCount,starsOfDuel,presetDuel,duelOutcome,sidesFor,situationLine,conditionLine,tuned} from '../core/scenarios.js';
 
 /** three stars, the ones earned lit */
@@ -15,7 +16,7 @@ export const starsHtml=(n,cls='')=>`<span class="stars ${cls}" role="img" aria-l
 const NEED_NAME={kick:'שערים',keep:'הצלות'};
 
 export function trainFeature(C){
-  const {S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,practiceDone,pickIn,catalog,store,asset}=C;
+  const {S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,practiceDone,pickIn,catalog,store,asset,debug}=C;
   const KEEP_THEM={shot:72,keep:72};
   /** the two squads of my club and a club of the same strength, or null with a message when they cannot be loaded */
   async function squads(){const my=clubById(S.my);if(!my){pickMine();return null}const op=similarOpponent(S.my);
@@ -26,11 +27,11 @@ export function trainFeature(C){
   /** the two ways in to the goalkeeper and the challenge: from the training hub, or from their own cards on the home ring; "back" goes where it came from */
   const leave=()=>S.via==='home'?intro():hub();
   function hub(){S.mode='prac';S.via='hub';const st=S.stats,doneToday=practiceDone(st,dayKey());
-    const card=(go,icon,title,sub,state,off=false)=>`<button type="button" class="tcard" data-go="${go}"${off?' aria-disabled="true"':''}><span class="ico">${ic(icon,{size:32})}</span><span class="tx"><b>${title}</b><small>${sub}</small></span>${state?`<span class="st">${state}</span>`:''}</button>`;
+    const card=(go,title,sub,state,off=false)=>`<button type="button" class="tcard" data-go="${go}"${off?' aria-disabled="true"':''}><img class="bg" src="${asset('hub/'+go+'.webp')}" alt="" width="720" height="360" decoding="async"><span class="scrim"></span>${state?`<span class="st">${state}</span>`:''}<span class="tx"><b>${title}</b><small>${sub}</small></span></button>`;
     show('train',top('אימון',true,'שלוש דרכים להשתפר')+`<main class="body"><div class="tcards">
-      ${card('prac','target','תרגול יומי','בעיטות למטרה בשער. סבב אחד ביום',doneToday?`${ic('check',{size:16})} הושלם היום`:`רצף: ${st.prac.streak}`,doneToday)}
-      ${card('keep','ball','מלך השוערים',`${KEEP_KICKS} בעיטות של המחשב ואתה בשער. מנחשים לאן כל אחד יבעט`,st.keepRuns?`שיא: ${st.keepBest}`:'חדש')}
-      ${card('scn','flame','האתגר',`עשר מדינות, שלושים אתגרים בכל אחת. שני כוכבים פותחים את הבא`,`${stagesDone(st)}/${STAGES.length}`)}
+      ${card('prac','תרגול יומי','בעיטות למטרה בשער. סבב אחד ביום',doneToday?`${ic('check',{size:16})} הושלם היום`:`רצף: ${st.prac.streak}`,doneToday)}
+      ${card('keep','מלך השוערים',`${KEEP_KICKS} בעיטות של המחשב ואתה בשער. מנחשים לאן כל אחד יבעט`,st.keepRuns?`שיא: ${st.keepBest}`:'חדש')}
+      ${card('scn','האתגר',`עשר מדינות, שלושים אתגרים בכל אחת. שני כוכבים פותחים את הבא`,`${stagesDone(st)}/${STAGES.length}`)}
       </div></main>`,el=>{el.querySelector('[data-back]').onclick=intro;
       el.querySelector('.tcards').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const go=b.dataset.go;
         if(go==='prac'&&b.getAttribute('aria-disabled')==='true')return toast('התרגול היומי הושלם. חוזרים מחר');
@@ -56,6 +57,8 @@ export function trainFeature(C){
   const readClubs=()=>{try{const o=JSON.parse(store.get('campClubs','{}'));return o&&typeof o==='object'?o:{}}catch(e){return {}}};
   const saveClub=(stage,club)=>store.set('campClubs',JSON.stringify({...readClubs(),[stage]:club}));
   /** the picture of a challenge: assets/challenges/<id>.webp, a square picture of the scene (cut from the sheets the artist generated) */
+  /** the finale of a country: the popup with the confetti, the score out of the best possible and the share button */
+  const finale=stage=>openFinale({stats:S.stats,stage,title:stageTitle(stage),name:S.name||'',clubName:clubById(S.my)?.name||'',asset,debug});
   const pic=(id,cls='pic')=>`<img class="${cls}" src="${asset('challenges/'+id+'.webp')}" alt="" loading="lazy" decoding="async" width="377" height="377">`;
   const LOCKED_LEVEL='עוברים את האתגר הקודם בשני כוכבים כדי לפתוח אותו';
 
@@ -84,9 +87,10 @@ export function trainFeature(C){
     const lvl=s=>{const i=SCENARIOS.indexOf(s),state=levelState(st,id,i),k=starsIn(st,id,s.id),locked=state==='locked';
       return `<button type="button" class="lvl ${state}" data-id="${s.id}"${locked?' aria-disabled="true"':''}>${pic(s.id)}<span class="n">${i+1}</span>${locked?`<span class="lk" aria-hidden="true">${ic('lock',{size:26})}</span>`:state==='passed'||state==='full'?'<span class="vmark sm" aria-hidden="true">✓</span>':''}<span class="inf"><span class="t">${esc(s.title)}</span>${locked?'<small class="lt">נפתח אחרי הקודם</small>':starsHtml(k)}</span></button>`};
     const chapter=c=>`<section class="chapter"><h2>${esc(c.name)}<small>${esc(c.sub)}</small></h2><div class="lvls">${inChapter(c.id).map(lvl).join('')}</div></section>`;
-    show('scn',top(stageTitle(id),true,`${passed} מתוך ${SCENARIOS.length} עברת`)+`<main class="body"><div class="stagehead${done?' done':''}"><span class="flg">${flagSVG(id)}</span><div class="swho"><b>${esc(stageTitle(id))}${done?' <span class="vmark sm" aria-hidden="true">✓</span>':''}</b><small>${done?'V · כל האתגרים עברו':`${passed} מתוך ${SCENARIOS.length} · ${starsOfStage(st,id)} כוכבים`}</small><i class="bar"><u style="width:${Math.round(passed/SCENARIOS.length*100)}%"></u></i></div><button type="button" class="swap" id="swapclub" aria-label="החלף קבוצה">${crestOf(my)}<span>${esc(my.name)}<small>החלף קבוצה</small></span></button></div>${CHAPTERS.map(chapter).join('')}${done?'<button type="button" class="btn big" id="tomap">למפת האתגר</button>':''}</main>`,el=>{
+    show('scn',top(stageTitle(id),true,`${passed} מתוך ${SCENARIOS.length} עברת`)+`<main class="body"><div class="stagehead${done?' done':''}"><span class="flg">${flagSVG(id)}</span><div class="swho"><b>${esc(stageTitle(id))}${done?' <span class="vmark sm" aria-hidden="true">✓</span>':''}</b><small>${done?'V · כל האתגרים עברו':`${passed} מתוך ${SCENARIOS.length} · ${starsOfStage(st,id)} כוכבים`}</small><i class="bar"><u style="width:${Math.round(passed/SCENARIOS.length*100)}%"></u></i></div><button type="button" class="swap" id="swapclub" aria-label="החלף קבוצה">${crestOf(my)}<span>${esc(my.name)}<small>החלף קבוצה</small></span></button></div>${done?`<button type="button" class="btn big alt" id="finbtn">סיכום ושיתוף · ${stageSummary(st,id).pct}%</button>`:''}${CHAPTERS.map(chapter).join('')}${done?'<button type="button" class="btn big" id="tomap">למפת האתגר</button>':''}</main>`,el=>{
       el.querySelector('[data-back]').onclick=campaign;
       el.querySelector('#swapclub').onclick=()=>chooseClub(id,true);
+      el.querySelector('#finbtn')?.addEventListener('click',()=>finale(id));
       el.querySelector('#tomap')?.addEventListener('click',campaign);
       el.querySelector('.body').addEventListener('click',e=>{const b=e.target.closest('.lvl');if(!b)return;if(b.getAttribute('aria-disabled')==='true')return toast(LOCKED_LEVEL);brief(b.dataset.id)})})}
 
@@ -125,7 +129,8 @@ export function trainFeature(C){
       if(stars<3)lines.push('הכוכב הבא: '+esc(starsText(s)[stars].text));
       if(!wasDone&&nowDone){const ns=nextStage(stage);lines.unshift(`<span class="vbig" aria-hidden="true">✓</span>`,`${esc(stageTitle(stage))} הושלמה`);lines.push(ns?`נפתחה: ${esc(stageTitle(ns))}${ns==='cl'?'. כל תשע המדינות מאחוריך':''}`:'סיימת את כל המסע!')}
       const title=!wasDone&&nowDone?`V · ${stageTitle(stage)}`:passedNow?'עברת את האתגר':stars?'כמעט עברת':'לא הפעם';
-      return {good:passedNow,title,lines,buttons:[...(!wasDone&&nowDone?[['map','למפת האתגר',campaign,'alt']]:[]),['again','עוד ניסיון',()=>play(s)],...(passedNow&&next&&!(!wasDone&&nowDone)?[['next','האתגר הבא',()=>brief(next.id),'alt']]:[]),['home','רשימת האתגרים',levels,'ghost']]}}}});
+      const finished=!wasDone&&nowDone;if(finished)setTimeout(()=>{if(S.stage===stage&&document.querySelector('#panel .res'))finale(stage)},1300);   // once the panel is on the screen
+      return {good:passedNow,title,lines,buttons:[...(finished?[['sum','סיכום ושיתוף',()=>finale(stage),'alt',true],['map','למפת האתגר',campaign,'alt']]:[]),['again','עוד ניסיון',()=>play(s)],...(passedNow&&next&&!(!wasDone&&nowDone)?[['next','האתגר הבא',()=>brief(next.id),'alt']]:[]),['home','רשימת האתגרים',levels,'ghost']]}}}});
     return true}
 
   return {hub,keeper,campaign,levels,brief};

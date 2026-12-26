@@ -107,7 +107,7 @@ await step('the knockout league: a link, a countdown, two names in the places, t
   const win=ends[0].end&&/אלופים/.test(ends[0].end)?A:B,lose=win===A?B:A;
   assert.ok(await win.isVisible('.trophy'));assert.match(await win.textContent('.champ-title'),/אתה האלוף/);
   await lose.waitForSelector('#app[data-screen=cuptrophy],#app[data-screen=cupbracket]',{timeout:20000});
-  await win.click('#tbl');await win.waitForSelector('.tbl tbody tr');const rows=await win.$$eval('.tbl tbody tr',r=>r.map(x=>x.innerText.replace(/\s+/g,' ')));assert.ok(rows[0].includes('🏆'),'the champion is on top of the scoreboard');assert.match(rows.join(' '),/\d+%/);
+  await win.click('#tbl');await win.waitForSelector('.tbl tbody tr');const rows=await win.$$eval('.tbl tbody tr',r=>r.map(x=>x.innerText.replace(/\s+/g,' ')));assert.ok(await win.$('.tbl tbody tr:first-child img[src*="trophy"]'),'the champion is on top of the scoreboard');assert.match(rows.join(' '),/\d+%/);
   await win.click('[data-back]');await win.waitForSelector('#cuphome,.card');await ctx.close()});
 
 await step('the 3D scene: filmed taker, ball still until the contact frame, one committed dive, landing, reaction, changing shirts',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE+'?debug=1');await fillName(p,'דני');await tile(p,'cpu');

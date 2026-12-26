@@ -1,5 +1,6 @@
 // Training: one place with three ways to practise (the daily practice, goalkeeper mode, the challenge: a journey of ten stages).
 // The rules are in core/scenarios.js and core/keeper.js; the runners are in game/solo.js and game/match.js. This file is the screens only.
+import {kickMarks} from './gold-icons.js';
 import {esc,flagSVG} from './crest.js';
 import {ic} from './icons.js';
 import {runKeeper,runSeries} from '../game/solo.js';
@@ -49,8 +50,8 @@ export function trainFeature(C){
       el.querySelector('#go').onclick=async()=>{const b=el.querySelector('#go');b.disabled=true;b.textContent='טוען…';const sq=await squads();if(!sq){b.disabled=false;b.textContent='התחל';return}if(S.mode!=='keep')return;
         const A=tuned(sq.A,{shot:ME.shot,keep:ME.keep}),B=tuned(sq.B,KEEP_THEM);
         game({sides:{a:A,b:B},me:'a',first:'b',exit:leave,wx:weatherOf('clear'),runner:({arena,audio,hud,signal,wx})=>runKeeper({arena,audio,sides:{a:A,b:B},hud,signal,n:KEEP_KICKS,wx}),custom:{end(res){
-          const record=recordKeeper(S.stats,res)&&res.saves>0;saveStats();const row=res.marks.map(v=>v===1?'🟩':v===2?'🟨':'⬛').join('');
-          return {good:res.saves>=3,title:res.saves?`${res.saves} הצלות מתוך ${res.kicks}`:'בלי הצלות הפעם',lines:[row,record?'שיא חדש!':`השיא שלך: ${S.stats.keepBest}`,'🟩 הצלה · 🟨 החטיא לבד · ⬛ שער'],buttons:[['again','עוד סבב',keeper],['home','יציאה',leave,'ghost']]}}}})}})}
+          const record=recordKeeper(S.stats,res)&&res.saves>0;saveStats();const row=kickMarks(res.marks.map(v=>v===1?'g':v===2?'y':'k'));
+          return {good:res.saves>=3,title:res.saves?`${res.saves} הצלות מתוך ${res.kicks}`:'בלי הצלות הפעם',lines:[row,record?'שיא חדש!':`השיא שלך: ${S.stats.keepBest}`,'<span class="mkrow"><i class="mk g"></i></span> הצלה · <span class="mkrow"><i class="mk y"></i></span> החטיא לבד · <span class="mkrow"><i class="mk k"></i></span> שער'],buttons:[['again','עוד סבב',keeper],['home','יציאה',leave,'ghost']]}}}})}})}
 
   /* ---------- the challenge: a journey of ten stages (nine countries, then the Champions League), thirty challenges in each ---------- */
   const stageTitle=id=>id==='cl'?'ליגת האלופות':(catalog().countries.find(c=>c.id===id)?.name||id);

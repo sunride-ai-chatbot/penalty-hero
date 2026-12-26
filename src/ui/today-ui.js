@@ -21,4 +21,4 @@ export function todayHtml(asset,st,key,{invite=null}={}){const c=chestState(st,k
 export function playerCardHtml(asset,st,{name='שחקן',crest=''}={}){const x=xpOf(st),L=levelOf(x),have=Object.keys(st.album).length;
   return `<section class="pcard-me" aria-label="כרטיס שחקן"><div class="pm-top"><span class="pm-crest">${crest}</span><div class="pm-who"><b>${esc(name)}</b><small>${esc(titleOf(L.level))}</small></div><div class="pm-lv" aria-label="רמה ${L.level}"><small>רמה</small><b class="num">${L.level}</b></div></div>
     <span class="td-bar" aria-hidden="true"><i style="width:${Math.round(L.pct*100)}%"></i></span><p class="pm-next">${L.into} מתוך ${L.span} ניסיון לרמה הבאה</p>
-    <div class="pm-stats"><span><b>${st.wins}</b><small>ניצחונות</small></span><span><b>${st.goals}</b><small>שערים</small></span><span><b>${have}</b><small>מדבקות</small></span></div></section>`}
+    <div class="pm-stats"><span>${icon(asset,'trophy')}<b>${st.wins}</b><small>ניצחונות</small></span><span>${icon(asset,'ball')}<b>${st.goals}</b><small>שערים</small></span><span>${icon(asset,'shield')}<b>${have}</b><small>מדבקות</small></span></div></section>`}

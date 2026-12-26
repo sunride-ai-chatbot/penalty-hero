@@ -21,6 +21,7 @@ import {verdict,MAX_POINTS,SESSION} from '../core/practice.js';
 import {ic,laurel} from './icons.js';
 import {mountRing} from './ring.js';
 import {tilesHtml} from './home-tiles.js';
+import {kickMarks,goldIcon} from './gold-icons.js';
 import {todayHtml,nearestMedal,playerCardHtml} from './today-ui.js';
 import {openChest} from '../core/chest.js';
 import {collect} from '../core/progress.js';
@@ -115,7 +116,7 @@ export function startApp(root,{audio,haptics=null}){
   /** the picture over a finished game: a win, a loss, or a title won (the cup or the league); questions and errors have none */
   const resPic=(cls,title)=>(cls!=='good'&&cls!=='bad')||title==='המשחק הופסק'?'':`<div class="res-pic ${cls==='good'?/אלופים|אלוף/.test(title)?'champ':'win':'loss'}" aria-hidden="true"><img src="${ASSET('night/'+(cls==='good'?/אלופים|אלוף/.test(title)?'champion':'win':'loss')+'.webp')}" width="1080" height="720" alt="" decoding="async"></div>`;
   /** how far the closest medal is, as a bar: the reason for one more game */
-  const nextBar=()=>{const m=nearestMedal(S.stats);return m?`<div class="res-next" role="group" aria-label="המדליה הקרובה"><span class="rn-t">המדליה הקרובה: <b>${esc(m.title)}</b></span><span class="td-bar" aria-hidden="true"><i style="width:${Math.round(m.pct*100)}%"></i></span><bdi class="cnt">${m.value}/${m.need}</bdi></div>`:''};
+  const nextBar=()=>{const m=nearestMedal(S.stats);return m?`<div class="res-next" role="group" aria-label="המדליה הקרובה"><span class="rn-t">${goldIcon(ASSET,'medal',22)} המדליה הקרובה: <b>${esc(m.title)}</b></span><span class="td-bar" aria-hidden="true"><i style="width:${Math.round(m.pct*100)}%"></i></span><bdi class="cnt">${m.value}/${m.need}</bdi></div>`:''};
   const resPanel=(cls,title,inner,attrs='')=>`<div class="end res ${cls}"${attrs}><img class="result-logo" src="${ASSET('penalty-crest.webp')}" width="132" height="134" alt=""><div class="res-plate"><h2><span>${esc(title)}</span></h2></div>${resPic(cls,title)}${inner}${cls==='good'||cls==='bad'?nextBar():''}${(cls==='good'||cls==='bad')&&title!=='המשחק הופסק'&&!inner.includes('betshare')&&!inner.includes('data-act="send"')&&!inner.includes('data-act="share"')?'<button type="button" class="btn ghost" data-res-share>שתף את התוצאה</button>':''}</div>`;
   const vsSide=(side,goals,win)=>`<div class="vs-side${win?' w':''}"><span class="num"><i>${goals}</i></span><small>${esc(side.club.short||side.club.name)}</small></div>`;
   const bullsText=n=>n===1?'בול אחד':`${n} בולים`;
@@ -267,7 +268,7 @@ export function startApp(root,{audio,haptics=null}){
       ${row('בעיטות / שערים',st.shots+' / '+st.goals+' · '+pct(st.goals,st.shots))}${row('הצלות כששמרת',st.saves+' מתוך '+st.faced)}${row('מלך השוערים: שיא הצלות',st.keepRuns?st.keepBest+' מתוך 10':'עוד לא שמרת')}${row('האתגר: מדינות עם V',stagesDone(st)+' מתוך '+STAGES.length)}${row('האתגר: כוכבים (השיא בכל אתגר)',scnStars(st)+' מתוך '+MAX_STARS)}
       ${row('הימורי חברים: זכיות / הפסדים',st.betsWon+' / '+st.betsLost)}${row('שיא הישרדות',st.survBest+' שערים')}${row('טורנירים: זכיות / ניסיונות',st.tourWins+' / '+st.tourPlayed)}
       ${row('אתגר יומי: רצף ימים / שיא',D.streak+' / '+D.best+' מתוך '+DAILY_KICKS)}${row('תרגול יומי: רצף ימים / שיא',st.prac.streak+' / '+st.prac.bestStreak)}${row('תרגול: דיוק / שיא',st.pracKicks?pct(st.pracPoints,st.pracKicks*3)+' / '+st.pracBest+' מתוך '+MAX_POINTS:'עוד לא התאמנת')}</div>
-      <button type="button" class="btn big alt" id="album">אלבום מדבקות</button><button type="button" class="btn big alt" id="king">👑 מלך הפנדלים</button>
+      <button type="button" class="btn big alt" id="album">אלבום מדבקות</button><button type="button" class="btn big alt" id="king">${goldIcon(ASSET,'crown',26)} מלך הפנדלים</button>
       <button type="button" class="link" id="reset">איפוס הסטטיסטיקה</button></main>`,el=>{el.querySelector('[data-back]').onclick=intro;el.querySelector('#wrapped').onclick=wrapped.screen;el.querySelector('#king').onclick=()=>cup.kingScreen(statsScreen);el.querySelector('#album').onclick=()=>album.screen();
       el.querySelector('#reset').onclick=()=>{const b=el.querySelector('#reset');if(b.dataset.sure){S.stats=parseStats(null);saveStats();cab.reset();statsScreen()}else{b.dataset.sure='1';b.textContent='ללחוץ שוב כדי למחוק הכול';}}})}
   /* a cup: quarter-final, semi-final, final. Win the shoot-out to go on, lose and you are out. */
@@ -338,7 +339,7 @@ export function startApp(root,{audio,haptics=null}){
         const A=buildSide(my,sa,{participant:nameOrDefault()}),B=buildSide(op,sb,{participant:'המחשב'});
         game({sides:{a:A,b:B},me:'a',first:'a',exit:intro,wx:dailyWeather(key),runner:({arena,audio,hud,signal,wx})=>runDaily({arena,audio,sides:{a:A,b:B},hud,signal,key,wx}),custom:{end(res){
           const pass=res.goals>=DAILY_PASS;if(pass){recordDaily(S.stats,key,res.goals);saveStats()}
-          const row=res.marks.map(v=>v?'🟩':'⬛').join('')+'⬜'.repeat(Math.max(0,res.kicks-res.marks.length));
+          const row=kickMarks([...res.marks.map(v=>v?'g':'k'),...Array(Math.max(0,res.kicks-res.marks.length)).fill('')]);
           if(!pass)return {good:false,title:res.ended?'שלוש החמצות: האתגר נגמר':`${res.goals} מתוך ${DAILY_KICKS}`,lines:[row,`צריך לפחות ${DAILY_PASS} שערים. מתחילים מהתחלה`],buttons:[['again','נסה שוב',daily],['home','יציאה',intro,'ghost']]};
           return {good:true,title:`עברת! ${res.goals} מתוך ${DAILY_KICKS}`,lines:[row,`האתגר היומי הושלם · ימים ברצף: ${S.stats.daily.streak}`],buttons:[['share','שתף את התוצאה',async()=>{const text=`Penalty Hero · אתגר יומי ${key} · ${dailyWeather(key).name}\n${row} ${res.goals}/${DAILY_KICKS}`;try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('הועתק')}}catch(e){}},'alt',true],['home','יציאה',intro,'ghost']]}}}})}})}
 

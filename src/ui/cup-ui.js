@@ -1,6 +1,7 @@
 // The knockout league: sign up → countdown to the kick-off → bracket and scoreboard → my match (a room like any friend duel) → the trophy,
 // and "מלך הפנדלים", the table of the champions. The rules of the bracket are in core/cup.js, the meeting place in net/cup.js.
 import {esc} from './crest.js';
+import {goldIcon} from './gold-icons.js';
 import {newRoomCode} from '../net/transport.js';
 import {createRoom,MSG} from '../net/protocol.js';
 import {createSpectator} from '../net/spectate.js';
@@ -16,6 +17,7 @@ const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),m=Math.floor(s/60);retur
 const hue=str=>{let h=0;for(const c of String(str))h=(h*31+c.charCodeAt(0))%360;return h};
 const avatarHtml=(av,name,cls='')=>{av=cleanAvatar(av);if(av.startsWith('data:'))return `<img class="av ${cls}" src="${av}" alt="">`;if(av.startsWith('e:'))return `<span class="av ic ${cls}" aria-hidden="true">${esc(av.slice(2))}</span>`;
   return `<span class="av ini ${cls}" style="--h:${hue(name)}" aria-hidden="true">${esc([...String(name||'?')][0]||'?')}</span>`};
+const GOLD=n=>new URL('../../assets/'+n,import.meta.url).href;
 const ICONS=['⚽','🧤','🦁','🐯','🦅','🔥','⭐','👑'];
 /** any photo from the phone → a 64×64 square JPEG of a few KB, small enough to travel in every sign-up message */
 async function photoToAvatar(file){const url=URL.createObjectURL(file);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
@@ -48,7 +50,7 @@ export function cupFeature(C){
       ${active&&!X.net?`<div class="card"><p class="note">נרשמת לטורניר שמתחיל ב־<bdi>${hhmm(active.at)}</bdi>.</p><button type="button" class="btn big" id="resume">חזרה לטורניר</button></div>`:''}
       <div class="card"><h2>הטורניר הציבורי הבא</h2><p class="big-time"><bdi>${hhmm(at)}</bdi></p><p class="note">בעוד <b id="eta"></b> · מי שנכנס עכשיו נרשם לאותו טורניר</p><button type="button" class="btn big" id="public">הרשמה לטורניר</button></div>
       <div class="card"><h2>טורניר לחברים</h2><p class="note">בחר מתי מתחילים, ושלח את הקישור. מי שנכנס מהקישור נרשם לטורניר.</p><div class="more" id="when">${[5,10,30,60].map(m=>`<button type="button" class="chip" data-min="${m}">בעוד ${m} דק׳</button>`).join('')}</div></div>`}
-      <button type="button" class="btn big alt" id="king">👑 מלך הפנדלים</button></main>`,el=>{
+      <button type="button" class="btn big alt" id="king">${goldIcon(GOLD,'crown',26)} מלך הפנדלים</button></main>`,el=>{
       el.querySelector('[data-back]').onclick=intro;el.querySelector('#king').onclick=()=>kingScreen(home);if(off)return;
       const eta=el.querySelector('#eta'),upd=()=>{eta.textContent=clock(at-Date.now())};upd();const iv=setInterval(upd,1000);
       el.querySelector('#public').onclick=()=>register({id:publicCupId(at),at});
@@ -60,7 +62,7 @@ export function cupFeature(C){
     show('cupreg',top('הרשמה לטורניר',true,'מתחיל ב־'+hhmm(def.at))+`<main class="body center">${error?`<p class="err">${esc(error)}</p>`:''}
       ${expired?`<p class="err">הטורניר הזה כבר התחיל או הסתיים.</p>`:''}
       <div class="vs-one">${my?crestOf(my):''}<strong>${my?esc(my.name):'עוד לא בחרת קבוצה'}</strong><button type="button" class="link" id="swap">${my?'החלף קבוצה':'בחר קבוצה'}</button></div>
-      <div class="card"><h2>התמונה שלך בטבלה</h2><div class="avrow"><span id="avprev">${avatarHtml(S.avatar,S.name,'big')}</span><label class="btn camera" for="avfile" id="avbtn">📷 העלה תמונה</label><input type="file" id="avfile" class="vh" accept="image/*"></div>
+      <div class="card"><h2>התמונה שלך בטבלה</h2><div class="avrow"><span id="avprev">${avatarHtml(S.avatar,S.name,'big')}</span><label class="btn camera" for="avfile" id="avbtn">העלה תמונה</label><input type="file" id="avfile" class="vh" accept="image/*"></div>
       <div class="icons" role="group" aria-label="או בחר אייקון">${ICONS.map(i=>`<button type="button" class="chip${S.avatar==='e:'+i?' on':''}" data-ic="${i}">${i}</button>`).join('')}${S.avatar?'<button type="button" class="chip" data-ic="">בלי תמונה</button>':''}</div>
       <p class="note">מתחיל בעוד <b id="eta"></b>. ההרשמה סוגרת בשעת הפתיחה. נשארים בטלפון פתוח ומחוברים.</p><button type="button" class="btn big" id="join"${expired?' disabled':''}>הירשם</button></div></main>`,el=>{
       const prev=el.querySelector('#avprev');const setAv=v=>{S.avatar=cleanAvatar(v);store.set('avatar',S.avatar);prev.innerHTML=avatarHtml(S.avatar,S.name,'big');for(const b of el.querySelectorAll('[data-ic]'))b.classList.toggle('on',!!S.avatar&&S.avatar==='e:'+b.dataset.ic)};
@@ -82,7 +84,7 @@ export function cupFeature(C){
   const screen=()=>document.querySelector('#app')?.dataset.screen||'';
 
   /* "my picture": change it any time, in the waiting room or in the bracket; everybody gets the new one */
-  function mountAvEditor(box){if(!box)return;const draw=()=>{box.innerHTML=`<h2>התמונה שלך</h2><div class="avrow">${avatarHtml(S.avatar,S.name,'big')}<label class="btn camera" for="avfile">📷 העלה תמונה</label><input type="file" id="avfile" class="vh" accept="image/*"></div><div class="icons" role="group" aria-label="או בחר אייקון">${ICONS.map(i=>`<button type="button" class="chip${S.avatar==='e:'+i?' on':''}" data-ic="${i}">${i}</button>`).join('')}${S.avatar?'<button type="button" class="chip" data-ic="">בלי תמונה</button>':''}</div>`;
+  function mountAvEditor(box){if(!box)return;const draw=()=>{box.innerHTML=`<h2>התמונה שלך</h2><div class="avrow">${avatarHtml(S.avatar,S.name,'big')}<label class="btn camera" for="avfile">העלה תמונה</label><input type="file" id="avfile" class="vh" accept="image/*"></div><div class="icons" role="group" aria-label="או בחר אייקון">${ICONS.map(i=>`<button type="button" class="chip${S.avatar==='e:'+i?' on':''}" data-ic="${i}">${i}</button>`).join('')}${S.avatar?'<button type="button" class="chip" data-ic="">בלי תמונה</button>':''}</div>`;
       const set=v=>{S.avatar=cleanAvatar(v);store.set('avatar',S.avatar);X.net?.setAvatar(S.avatar);draw();if(screen()==='cuplobby')paintLobby();else if(screen()==='cupbracket')paintBracket()};
       for(const b of box.querySelectorAll('[data-ic]'))b.onclick=()=>set(b.dataset.ic?'e:'+b.dataset.ic:'');
       box.querySelector('#avfile').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const d=await photoToAvatar(f);if(!d)return toast('לא הצלחנו להשתמש בתמונה הזו');set(d)}catch(x){toast('לא הצלחנו לפתוח את התמונה')}}};draw()}
@@ -110,9 +112,9 @@ export function cupFeature(C){
     const rounds=[];for(let r=0;r<roundsOf(cup.size);r++){const ms=allMatches(cup).filter(v=>v.r===r&&v.status!=='empty');
       rounds.push(`<section class="round"><h2>${roundName(cup.size,r)}</h2>${ms.map(v=>{const res=v.res,w=v.w;const sc=(side)=>v.status==='bye'?(side==='a'?(v.a?'<i>פטור</i>':''):(v.b?'<i>פטור</i>':'')):res?`<i class="${res.kind!=='played'?'wo':''}">${res.kind==='played'?(side==='a'?res.ga:res.gb):(w===(side==='a'?v.a:v.b)?'ויתור':'')}</i>`:'';
         const watchable=v.status==='ready'&&v.a&&v.b&&v.a!==S.pid&&v.b!==S.pid&&!!cup.players[S.pid];   /* a match on now between two others: it can be watched, with reactions */
-        return `<div class="cm ${v.status}${w&&v.a&&v.b?' decided':''}"><div class="${w===v.a&&v.a?'win':w&&v.a&&v.b?'lose':''}">${playerLine(cup,v.a,sc('a'))}</div><div class="${w===v.b&&v.b?'win':w&&v.a&&v.b?'lose':''}">${playerLine(cup,v.b,sc('b'))}</div>${watchable?`<button type="button" class="cw" data-r="${v.r}" data-m="${v.m}">👁 צפה במשחק</button>`:''}</div>`}).join('')}</section>`)}
+        return `<div class="cm ${v.status}${w&&v.a&&v.b?' decided':''}"><div class="${w===v.a&&v.a?'win':w&&v.a&&v.b?'lose':''}">${playerLine(cup,v.a,sc('a'))}</div><div class="${w===v.b&&v.b?'win':w&&v.a&&v.b?'lose':''}">${playerLine(cup,v.b,sc('b'))}</div>${watchable?`<button type="button" class="cw" data-r="${v.r}" data-m="${v.m}">צפה במשחק</button>`:''}</div>`}).join('')}</section>`)}
     const box=document.querySelector('#rounds');box.innerHTML=rounds.join('');box.onclick=e=>{const b=e.target.closest('.cw');if(!b)return;const v=allMatches(cup).find(x=>x.r===+b.dataset.r&&x.m===+b.dataset.m);if(v)watchMatch(v)};
-    document.querySelector('#board').innerHTML=`<table class="tbl"><thead><tr><th></th><th>שחקן</th><th>נצ׳</th><th>שערים</th><th>הצלחה</th></tr></thead><tbody>${standings(cup).map(r=>`<tr class="${r.id===S.pid?'me':''}"><td>${r.champion?'🏆':r.out?'✖':'⚽'}</td><td>${esc(r.name)}</td><td>${r.wins}</td><td><bdi>${r.goals}/${r.kicks}</bdi></td><td>${pct(r.goals,r.kicks)}</td></tr>`).join('')}</tbody></table>`;
+    document.querySelector('#board').innerHTML=`<table class="tbl"><thead><tr><th></th><th>שחקן</th><th>נצ׳</th><th>שערים</th><th>הצלחה</th></tr></thead><tbody>${standings(cup).map(r=>`<tr class="${r.id===S.pid?'me':''}"><td>${r.champion?goldIcon(GOLD,'trophy',18):r.out?'✕':goldIcon(GOLD,'ball',18)}</td><td>${esc(r.name)}</td><td>${r.wins}</td><td><bdi>${r.goals}/${r.kicks}</bdi></td><td>${pct(r.goals,r.kicks)}</td></tr>`).join('')}</tbody></table>`;
     tickMine()}
   /* "my match": who I play, and how long until the whistle */
   function tickMine(){const n=X.net,cup=n?.cup,box=document.querySelector('#mine');if(!cup||!box||screen()!=='cupbracket')return;const me=S.pid,v=nextFor(cup,me),done=champion(cup);
@@ -183,7 +185,7 @@ export function cupFeature(C){
       <h1 class="champ-title">${mine?'אלופים! אתה האלוף':'אלוף הליגה'}</h1><div class="vs-one">${avatarHtml(avOf(c),p?.name,'huge gold')}<strong class="champ-name">${esc(p?.name||'')}</strong><small>${club?esc(club.name):''}</small></div>
       ${res?`<p class="note">הגמר: ${esc(nameOf(cup,final.a))} <b>${res.ga}:${res.gb}</b> ${esc(nameOf(cup,final.b))}${res.kind!=='played'?' (בויתור)':''}</p>`:''}
       <p class="note" id="kmsg">${!cup.players[S.pid]?'':X.kingState==='ok'?'התוצאה שלך נרשמה בטבלת מלך הפנדלים.':X.kingState==='small'?'טורניר של פחות מ־4 שחקנים לא נספר בטבלה העולמית.':'התוצאה נשמרה בטלפון. הטבלה העולמית לא זמינה כרגע.'}</p>
-      <button type="button" class="btn big" id="kingbtn">👑 מלך הפנדלים</button><button type="button" class="btn big alt" id="tbl">לטבלת הטורניר</button><button type="button" class="btn ghost" id="share2">שתף את הניצחון</button><button type="button" class="btn ghost" id="out">יציאה</button></main>`,el=>{
+      <button type="button" class="btn big" id="kingbtn">${goldIcon(GOLD,'crown',26)} מלך הפנדלים</button><button type="button" class="btn big alt" id="tbl">לטבלת הטורניר</button><button type="button" class="btn ghost" id="share2">שתף את הניצחון</button><button type="button" class="btn ghost" id="out">יציאה</button></main>`,el=>{
       if(mine&&!X.fireworks){X.fireworks=true;fx?.play('fireworks',{screen:'cuptrophy',repeat:1})}   /* the title is mine: once, not again when I come back from the table */
       el.querySelector('#kingbtn').onclick=()=>kingScreen(()=>trophy());el.querySelector('#tbl').onclick=()=>bracket();el.querySelector('#out').onclick=()=>{closeCup();intro()};
       el.querySelector('#share2').onclick=async()=>{const u=new URL(location.href);u.search='';u.hash='';const data={title:'Penalty Hero',text:mine?'ניצחתי בליגת הפנדלים 🏆 בואו לנסות לנצח אותי':`${p?.name||'שחקן'} ניצח בליגת הפנדלים 🏆`,url:u.href};try{if(navigator.share)return await navigator.share(data)}catch(e){if(e&&e.name==='AbortError')return}
@@ -200,7 +202,7 @@ export function cupFeature(C){
         const r=await kingApi(cfg).board();if(!el.isConnected||!box.isConnected)return;
         if(!r.ok){box.innerHTML=r.setup?'<p class="err">הטבלה העולמית עוד לא הופעלה. צריך להריץ פעם אחת את supabase/king.sql בלוח הבקרה של Supabase.</p>':'<p class="err">אין חיבור לטבלה כרגע. נסו שוב בעוד רגע.</p>';return}
         const rows=rankKing(r.rows,by);if(!rows.length){box.innerHTML='<p class="note">עוד אין אלופים. הטורניר הראשון יכניס את הראשון.</p>';return}
-        box.innerHTML=`<table class="tbl king"><thead><tr><th>#</th><th>שחקן</th><th>🏆</th><th>טורנירים</th><th>הצלחה</th></tr></thead><tbody>${rows.slice(0,50).map((x,i)=>`<tr class="${x.player_id===S.pid?'me':''}"><td>${i===0?'👑':i+1}</td><td class="who">${avatarHtml(x.avatar,x.name)}<span>${esc(x.name)}</span></td><td>${x.titles}</td><td>${x.cups}</td><td>${x.pct}% <small><bdi>${x.goals}/${x.kicks}</bdi></small></td></tr>`).join('')}</tbody></table>`})()})}
+        box.innerHTML=`<table class="tbl king"><thead><tr><th>#</th><th>שחקן</th><th>${goldIcon(GOLD,'trophy',20)}</th><th>טורנירים</th><th>הצלחה</th></tr></thead><tbody>${rows.slice(0,50).map((x,i)=>`<tr class="${x.player_id===S.pid?'me':''}"><td>${i===0?'👑':i+1}</td><td class="who">${avatarHtml(x.avatar,x.name)}<span>${esc(x.name)}</span></td><td>${x.titles}</td><td>${x.cups}</td><td>${x.pct}% <small><bdi>${x.goals}/${x.kicks}</bdi></small></td></tr>`).join('')}</tbody></table>`})()})}
 
   /* an invitation link: ?cup=ID&at=EPOCH */
   const parseInvite=params=>{const id=String(params.get('cup')||'').replace(/[^A-Za-z0-9]/g,'').slice(0,12),at=+params.get('at');return id.length>=3&&Number.isFinite(at)&&at>1e12?{id,at}:null};

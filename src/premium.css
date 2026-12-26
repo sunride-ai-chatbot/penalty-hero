@@ -506,3 +506,11 @@ button{-webkit-tap-highlight-color:transparent}
 .stk-c{display:block;width:38px;height:46px}.stk-c svg{width:100%;height:100%}.stk small{font-size:10.5px;line-height:1.15;color:rgba(233,224,200,.8);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stk:not(.got) .stk-c{filter:grayscale(1) brightness(.35)}.stk:not(.got){opacity:.7}.stk.got{border:1.5px solid #e6b94d;background:rgba(255,200,80,.08);box-shadow:0 0 8px rgba(255,200,80,.3)}
 .res-line.sticker{color:#ffd35a;font-weight:800}
+
+/* the gold icon pictures and the kick squares */
+.gi{display:inline-block;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.mkrow{display:inline-flex;gap:5px;vertical-align:middle;direction:ltr}.mk{display:block;width:22px;height:22px;border-radius:6px;border:1.5px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08)}
+.mk.g{background:linear-gradient(180deg,#44ea8c,#13974c);border-color:#0b5e30}.mk.y{background:linear-gradient(180deg,#ffe58a,#d9a021);border-color:#8a5a08}.mk.k{background:linear-gradient(180deg,#3a4152,#161b27);border-color:#05070b}
+.res-line .mkrow .mk{width:20px;height:20px}
+.pm-stats .td-ic{width:26px;height:26px;display:block;margin:0 auto 2px}
+.res-next .rn-t .gi{margin-inline-end:4px}

@@ -4,11 +4,12 @@ import {runDaily} from '../game/solo.js';
 import {recordRival,rivalLine,rivalOf} from '../core/rivals.js';
 import {shareResult} from './share-card.js';
 import {esc} from './crest.js';
+import {kickMarks} from './gold-icons.js';
 export {parseChallenge};
 export function challengeFeature(C){const {S,show,top,crestOf,toast,clubById,loadSquad,buildSide,similarOpponent,game,intro,saveStats,nameOrDefault,pickMine,collect}=C;
   const base=()=>new URL('../../',import.meta.url).href;
   const linkOf=spec=>base()+'?'+challengeQuery(spec);
-  const row=marks=>marks.map(v=>v?'🟩':'⬛').join('')+'⬜'.repeat(Math.max(0,KICKS-marks.length));
+  const row=marks=>kickMarks([...marks.map(v=>v?'g':'k'),...Array(Math.max(0,KICKS-marks.length)).fill('')]);
   /** the screen before the kicks. spec: a received challenge, or null to make a new one (with the player's own club) */
   function start(spec=null){const mine=!spec;
     if(mine&&!clubById(S.my))return pickMine();

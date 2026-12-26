@@ -13,9 +13,9 @@ export function treeHtml(T,{clubById,fresh=[],asset=p=>'assets/'+p}){
   let lines='';
   for(let r=0;r<ROUNDS;r++){for(let j=0;j<matchesIn(r);j++){const a=place(r,2*j),b=place(r,2*j+1),t=place(r+1,j);                // feeders 2j and 2j+1 of round r meet in slot j of round r+1
       const sx=a.left?1:-1,xa=a.x+sx*HW,xt=(r===3?W/2:t.x)-sx*HW,xm=(xa+xt)/2,ya=a.y,yb=b.y,yt=r===3?H/2:t.y;
-      if(r===3){const fy=H/2;lines+=`<path d="M${a.x+HW} ${fy}H${W/2-50}M${b.x-HW} ${fy}H${W/2+50}" class="ln"/>`;break}
+      if(r===3){const fy=H/2;lines+=`<path d="M${a.x+HW} ${fy}H${W/2-50}M${b.x-HW} ${fy}H${W/2+50}" class="ln" pathLength="1"/>`;break}
       const mine=((T.meIdx>>r)>>1)===j&&view(r+1,T.meIdx>>(r+1)).known&&view(r+1,T.meIdx>>(r+1)).id===my;
-      lines+=`<path d="M${xa} ${ya}H${xm}M${xa} ${yb}H${xm}M${xm} ${ya}V${yb}M${xm} ${yt}H${xt}" class="ln${mine?' mine':''}"/>`}}
+      lines+=`<path d="M${xa} ${ya}H${xm}M${xa} ${yb}H${xm}M${xm} ${ya}V${yb}M${xm} ${yt}H${xt}" class="ln${mine?' mine':''}" pathLength="1"/>`}}
   let nodes='';
   const node=(r,i)=>{const p=place(r,i),v=view(r,i),c=v.known?clubById(v.id):null,isMe=v.known&&v.id===my,oppSlot=r<=3&&cur===r&&i===((T.meIdx>>r)^1)&&v.known;
     const cls=['tn',v.known?'on':'q',v.known&&fresh.includes(r)?'pop':'',isMe?'me':'',oppSlot?'opp':'',isMe&&T.over&&T.out!==null&&r===T.out?'lost':''].filter(Boolean).join(' ');

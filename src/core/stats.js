@@ -6,7 +6,9 @@ const CAMP_STAGES=['il','en','es','it','de','fr','nl','pt','be','cl'];
 export const emptyStats=()=>({v:1,played:0,wins:0,streak:0,bestStreak:0,shots:0,goals:0,faced:0,saves:0,survRuns:0,survBest:0,tourPlayed:0,tourWins:0,tourBest:0,goalRun:0,bestGoalRun:0,shutouts:0,cupPlayed:0,cupWins:0,pracRuns:0,pracKicks:0,pracPoints:0,pracBulls:0,pracBest:0,pracBestBulls:0,keepRuns:0,keepBest:0,betsWon:0,betsLost:0,
   scn:{},camp:{},
   daily:{last:'',streak:0,bestStreak:0,best:0,total:0,scores:{}},
-  prac:{last:'',streak:0,bestStreak:0,total:0,days:{}}});
+  prac:{last:'',streak:0,bestStreak:0,total:0,days:{}},
+  chest:{last:'',streak:0,best:0,total:0,joker:0},
+  rivals:{}});
 export function parseStats(raw){try{const o=JSON.parse(raw||'null');if(!o||typeof o!=='object')return emptyStats();const e=emptyStats();const out={...e};
   for(const k of Object.keys(e))if(typeof e[k]==='number'&&Number.isFinite(+o[k])&&+o[k]>=0)out[k]=Math.floor(+o[k]);
   const d=o.daily&&typeof o.daily==='object'?o.daily:{};out.daily={...e.daily};for(const k of ['streak','bestStreak','best','total'])if(Number.isFinite(+d[k])&&+d[k]>=0)out.daily[k]=Math.floor(+d[k]);
@@ -15,6 +17,9 @@ export function parseStats(raw){try{const o=JSON.parse(raw||'null');if(!o||typeo
   const P=o.prac&&typeof o.prac==='object'?o.prac:{};out.prac={...e.prac,days:{}};for(const k of ['streak','bestStreak','total'])if(Number.isFinite(+P[k])&&+P[k]>=0)out.prac[k]=Math.floor(+P[k]);
   if(typeof P.last==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(P.last))out.prac.last=P.last;
   if(P.days&&typeof P.days==='object')for(const k of Object.keys(P.days).slice(-60))if(/^\d{4}-\d{2}-\d{2}$/.test(k))out.prac.days[k]=1;
+  const H=o.chest&&typeof o.chest==='object'?o.chest:{};out.chest={...e.chest};for(const k of ['streak','best','total'])if(Number.isFinite(+H[k])&&+H[k]>=0)out.chest[k]=Math.floor(+H[k]);
+  out.chest.joker=H.joker>0?1:0;if(typeof H.last==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(H.last))out.chest.last=H.last;
+  out.rivals={};if(o.rivals&&typeof o.rivals==='object')for(const [k,v] of Object.entries(o.rivals).slice(0,30)){if(!v||typeof v!=='object'||typeof v.name!=='string'||!k||k.length>24)continue;const w=Math.floor(+v.w),l=Math.floor(+v.l);if(w>=0&&l>=0&&Number.isFinite(w+l))out.rivals[k]={name:v.name.replace(/[\u0000-\u001f<>]/g,'').slice(0,24),w,l,t:Number.isFinite(+v.t)?Math.floor(+v.t):0}}
   out.scn={};const C=o.scn&&typeof o.scn==='object'?o.scn:{};for(const k of Object.keys(C).slice(0,80))if(/^[a-z]\d{2}$/.test(k)&&Number.isFinite(+C[k])&&+C[k]>0)out.scn[k]=Math.min(3,Math.floor(+C[k]));
   /* the journey: stars per stage and challenge. A phone from before the journey keeps its stars as the first stage (Israel). */
   out.camp={};const K=o.camp&&typeof o.camp==='object'?o.camp:{};

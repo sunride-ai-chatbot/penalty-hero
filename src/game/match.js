@@ -5,6 +5,8 @@ import {resolveKick,aiKick,aiDive,makeRng,resultWord,overTheBar,makeCallBag,left
 import {createDuel,turnOf,recordKick,scoreOf,takerIndex,pressureOf,endsDuel} from '../core/duel.js';
 import {kitsFor,shirtName} from '../data/catalog.js';
 const sleep=(ms,signal)=>new Promise((res,rej)=>{if(signal?.aborted)return rej(Object.assign(new Error('aborted'),{name:'AbortError'}));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);res()},ms);const stop=()=>{clearTimeout(t);rej(Object.assign(new Error('aborted'),{name:'AbortError'}))};signal?.addEventListener('abort',stop,{once:true})});
+/** the words over the goal: after a goal the broadcast caption (the taker's name and the power of the kick); every other result keeps its one word */
+const captionOf=(word,result,taker)=>result.how==='goal'&&taker?.he?[word.text,word.good,`${taker.he} · עוצמה ${result.power}%`]:[word.text,word.good];
 const callBag=makeCallBag();   // one bag for the whole visit: ten different goal calls before any repeats
 
 /**
@@ -51,7 +53,7 @@ export async function runDuel({arena,audio,sides,me,first,net=null,hud,signal,ti
     const ends=endsDuel(duel,result.out==='goal');
     arena.hint('');arena.roleOff();arena.info({dive:result.keeper.dir,how:`${result.how} x${result.x} y${result.y} p${result.power}`});
     const settle=()=>{if(!recordKick(duel,turn.k,result.out))return;            // once: a second callback, a replayed frame or a repeated message changes nothing
-      const word=resultWord(result.how,iKick,result.catch,callBag);hud.marks(duel);arena.flash(word.text,word.good);arena.cheer(word.good?1:.3);
+      const word=resultWord(result.how,iKick,result.catch,callBag);hud.marks(duel);arena.flash(...captionOf(word,result,taker));arena.cheer(word.good?1:.3);
       if(result.how==='goal')audio?.goal(iKick);else if(result.how==='save')audio?.save(result.catch);else if(result.how==='post')audio?.post();else audio?.miss(overTheBar(result));};
     await arena.play(result,{onContact:()=>audio?.kick(result.power),onResult:settle,signal,decisive:ends});settle();
     if(ends&&!signal?.aborted)await arena.replay(result,{signal});
@@ -82,7 +84,7 @@ export async function runWatch({arena,audio,sides,first,spec,hud,signal,wx=null}
     const ends=endsDuel(duel,result.out==='goal');
     arena.hint('');arena.info({dive:result.keeper.dir,how:`${result.how} x${result.x} y${result.y} p${result.power}`});
     const settle=()=>{if(!recordKick(duel,turn.k,result.out))return;
-      const word=resultWord(result.how,iKick,result.catch,callBag);hud.marks(duel);arena.flash(word.text,word.good);arena.cheer(word.good?1:.3);
+      const word=resultWord(result.how,iKick,result.catch,callBag);hud.marks(duel);arena.flash(...captionOf(word,result,taker));arena.cheer(word.good?1:.3);
       if(result.how==='goal')audio?.goal(iKick);else if(result.how==='save')audio?.save(result.catch);else if(result.how==='post')audio?.post();else audio?.miss(overTheBar(result))};
     await arena.play(result,{onContact:()=>audio?.kick(result.power),onResult:settle,signal,decisive:ends});settle();
     if(ends&&!signal?.aborted)await arena.replay(result,{signal});

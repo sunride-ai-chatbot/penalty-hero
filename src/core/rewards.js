@@ -55,6 +55,8 @@ export const MEDALS=[
   {id:'scn30',title:'האתגר: שלושים כוכבים',need:30,of:scnTotal},
   {id:'scn60',title:'האתגר: שישים כוכבים',need:60,of:scnTotal},
   {id:'scn90',title:'האתגר המושלם: כל הכוכבים',need:90,of:scnTotal},
+  {id:'chest7',title:'שבוע ברצף בכספת היומית',need:7,of:s=>Math.max(s.chest?.best||0,s.chest?.streak||0)},
+  {id:'chest30',title:'30 פתיחות של הכספת',need:30,of:s=>s.chest?.total||0},
   {id:'cup1',title:'השתתפת בליגת חברים',need:1,of:s=>s.cupPlayed},
   {id:'champion',title:'אלוף: זכית בגביע או בליגה',need:1,of:s=>s.tourWins+s.cupWins,opens:{ball:'champ'}}];
 export const ballById=id=>BALLS.find(b=>b.id===id)||BALLS[0];

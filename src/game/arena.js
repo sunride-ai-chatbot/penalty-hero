@@ -15,7 +15,7 @@ const shownClock=()=>{let last=performance.now(),ms=0;return {tick(){const n=per
 
 export function createArena(host,{debug=false,audio=null,force2d=false,look=null,quality=null,onQuality=null,fx=null}={}){
   host.classList.add('game-arena');host.tabIndex=0;
-  host.innerHTML=`<div class="ar-view"></div><div class="ar-load" role="status">טוען את האצטדיון…</div>
+  host.innerHTML=`<div class="ar-view"></div><div class="ar-night" aria-hidden="true"></div><div class="ar-load" role="status">טוען את האצטדיון…</div>
     <div class="ar-role" aria-live="assertive"></div><div class="ar-chip" hidden></div><div class="ar-flash" aria-live="assertive"></div><div class="ar-hint" aria-live="polite"></div>
     <div class="ar-fog" hidden aria-hidden="true"></div><div class="ar-wind" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="ar-wx" hidden role="status"></div><div class="ar-sight" hidden><b></b></div><div class="ar-wdot" hidden aria-hidden="true"><b></b></div><div class="ar-target" hidden></div><div class="ar-mark" hidden><b></b></div><div class="ar-land" hidden></div><svg class="ar-pull" hidden aria-hidden="true"><line/></svg><svg class="ar-flight" hidden aria-hidden="true"><path/></svg>
     <div class="ar-meter" dir="ltr" hidden aria-label="מד דיוק ועוצמה"><span class="ar-window"></span><i class="ar-marker"></i><em>חלש</em><em>חזק</em></div>
@@ -78,7 +78,8 @@ export function createArena(host,{debug=false,audio=null,force2d=false,look=null
     /** the kick is on its way: the tag over the keeper would only get in the way of the dive */
     roleOff(){$('.ar-chip').hidden=true},
     /** a short word above the goal, in the stand; never a panel over the play */
-    flash(text,good){clearTimeout(flashT);const [,py]=stage?stage.toScreen(0,3.25):[0,90];flashEl.style.top=Math.max(8,py-34)+'px';flashEl.textContent=text;flashEl.className='ar-flash on '+(good?'good':'bad');flashT=setTimeout(()=>{flashEl.className='ar-flash'},1900)},
+    flash(text,good,sub=''){clearTimeout(flashT);const [,py]=stage?stage.toScreen(0,3.25):[0,90];flashEl.style.top=Math.max(8,py-34)+'px';flashEl.textContent=text;if(sub){const s=document.createElement('small');s.textContent=sub;flashEl.append(s)}if(good&&sub&&fx&&!disposed)try{fx.play('flashes',{screen:'game'})}catch(e){}   /* a goal with a name: the photographers' flashes, briefly */
+      flashEl.className='ar-flash on '+(good?'good':'bad');flashT=setTimeout(()=>{flashEl.className='ar-flash'},sub?2600:1900)},
     /**
      * The user kicks. Resolves {aim:{x,y}, meter, auto}. timeMs: after it the kick is taken for him.
      */

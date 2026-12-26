@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {challengeQuery,parseChallenge,newSeed,verdict,cleanChName,keyOf,KICKS} from '../src/core/challenge.js';
+test('a challenge goes into a link and comes back out the same',()=>{const seed=newSeed(()=>0.5);assert.match(seed,/^[0-9a-f]{8}$/);
+  const q=challengeQuery({seed,my:'il:mhf',opp:'e:psg',goals:4,name:'דני'});const c=parseChallenge('?'+q);assert.deepEqual(c,{seed,my:'il:mhf',opp:'e:psg',goals:4,name:'דני'});assert.equal(keyOf(seed),'ch:'+seed)});
+test('a broken or forged link is refused',()=>{const ok='ch=0123abcd&a=il:mhf&b=e:psg&g=3';assert.ok(parseChallenge(ok));
+  for(const bad of ['','ch=zz&a=x&b=y&g=1','ch=0123abcd&a=il:mhf&b=e:psg&g=6','ch=0123abcd&a=il:mhf&b=e:psg&g=-1','ch=0123abcd&a=<b>&b=e:psg&g=1','ch=0123abcd&a=il:mhf&g=1'])assert.equal(parseChallenge(bad),null,bad);
+  assert.equal(parseChallenge(ok,id=>id!=='e:psg'),null,'an unknown club')});
+test('the name is cleaned and goals are bounded',()=>{assert.ok(!/[<>&"']/.test(cleanChName('  <b>ד</b>  "ני"  ')));assert.equal(cleanChName('  דני   כהן '),'דני כהן');
+  const q=new URLSearchParams(challengeQuery({seed:'0123abcd',my:'a1',opp:'b1',goals:99,name:'x'.repeat(50)}));assert.equal(q.get('g'),String(KICKS));assert.equal(q.get('n').length,24)});
+test('the verdict',()=>{assert.equal(verdict(4,3,'דני').won,true);assert.equal(verdict(2,3,'דני').won,false);assert.equal(verdict(3,3,'דני').won,null)});

@@ -486,3 +486,23 @@ button{-webkit-tap-highlight-color:transparent}
 @keyframes lnDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes lnGlow{50%{filter:drop-shadow(0 0 8px rgba(255,220,120,.95))}}
 .tree .tn-cup img{filter:drop-shadow(0 0 14px rgba(255,200,80,.55));animation:cupGlow 3s ease-in-out infinite}@keyframes cupGlow{50%{filter:drop-shadow(0 0 24px rgba(255,210,100,.9))}}
 @media (prefers-reduced-motion:reduce){.tree .ln,.tree .ln.mine,.tree .tn-cup img{animation:none}}
+
+/* the today strip: level, medal, two buttons; the player card; the sticker album */
+.today{grid-template-columns:repeat(6,1fr)}.today .td-chest{grid-column:span 4}.today .td-streak{grid-column:span 2}.today .td-lv{grid-column:1/-1}.today .td-lv:has(+.td-md){grid-column:span 3}.today .td-md{grid-column:span 3}.td-lv,.td-md{padding:6px 10px}.td-md .td-tx b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.today .td-btns{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.td-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:4px 10px;border-radius:14px;border:1.5px solid rgba(222,176,72,.55);background:linear-gradient(180deg,rgba(18,26,44,.92),rgba(8,12,22,.94));color:#f8f1dd;font-weight:800;font-size:13.5px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.td-btn .td-ic{width:26px;height:26px}.td-btn.hot{border-color:#2ee07a;box-shadow:0 0 14px rgba(46,224,122,.45)}.td-btn:active{transform:scale(.98)}
+@media (max-height:700px){.today .td-md{display:none}.today .td-lv,.today .td-lv:has(+.td-md){grid-column:1/-1}}
+.pcard-me{margin:0 0 12px;padding:14px;border-radius:18px;border:2px solid transparent;background:linear-gradient(180deg,#1a2238,#0a0e19) padding-box,linear-gradient(180deg,#fbe4a0,#c8943a 52%,#f0cb70) border-box;box-shadow:0 8px 20px rgba(0,0,0,.5),inset 0 0 30px rgba(255,200,80,.08)}
+.pm-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}.pm-crest{width:52px;height:62px;flex:none}.pm-crest svg{width:100%;height:100%}
+.pm-who{flex:1;min-width:0}.pm-who b{display:block;font-size:20px;color:#fff6d8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pm-who small{color:#ffd35a;font-weight:700}
+.pm-lv{text-align:center;padding:2px 12px;border-radius:12px;background:linear-gradient(180deg,#a8192f,#58101c);border:1px solid #e6b94d}.pm-lv small{display:block;font-size:11px;color:#f3ead0}.pm-lv .num{font-size:28px;line-height:1.05;font-style:italic;color:#ffd35a}
+.pm-next{margin:6px 0 10px;font-size:12.5px;color:rgba(233,224,200,.8)}.pm-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.pm-stats span{padding:6px;border-radius:10px;background:rgba(255,255,255,.06)}.pm-stats b{display:block;font-size:20px;color:#fff6d8}.pm-stats small{font-size:11.5px;color:rgba(233,224,200,.8)}
+.al-list{display:flex;flex-direction:column;gap:8px}.al-country{border-radius:14px;border:1.5px solid rgba(222,176,72,.4);background:rgba(8,12,22,.8);overflow:hidden}
+.al-head{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;width:100%;padding:12px 14px;border:0;background:none;color:#f8f1dd;font:inherit;text-align:start;cursor:pointer}.al-head b{font-size:17px}.al-n{color:#ffd35a;font-weight:800}
+.al-bar{grid-column:1/-1;display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}.al-bar u{display:block;height:100%;background:linear-gradient(90deg,#26e076,#c6f24e)}
+.al-body{padding:0 12px 10px}.al-body h3{margin:10px 0 6px;font-size:14px;color:#e8e1cc}.al-body h3.done{color:#ffd35a}.al-gold{padding:1px 8px;border-radius:8px;background:linear-gradient(180deg,#ffe58a,#d9a021);color:#3a1d05;font-size:11.5px;font-weight:900}
+.al-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stk{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:10px;border:1px dashed rgba(255,255,255,.18);text-align:center;min-width:0}
+.stk-c{display:block;width:38px;height:46px}.stk-c svg{width:100%;height:100%}.stk small{font-size:10.5px;line-height:1.15;color:rgba(233,224,200,.8);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stk:not(.got) .stk-c{filter:grayscale(1) brightness(.35)}.stk:not(.got){opacity:.7}.stk.got{border:1.5px solid #e6b94d;background:rgba(255,200,80,.08);box-shadow:0 0 8px rgba(255,200,80,.3)}
+.res-line.sticker{color:#ffd35a;font-weight:800}

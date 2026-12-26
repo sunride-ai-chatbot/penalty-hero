@@ -689,5 +689,17 @@ await step('a friendly stake: the host chooses it in the room (a preset or his o
   assert.match(cd.text,/(דני|מאיה) ניצח את (דני|מאיה) \d:\d בדו־קרב פנדלים\. על הפרק היה: פיצה/);assert.equal(await win.isDisabled('#betshare'),false,'ready to send again');
   await ctx.close()});
 
+await step('stage 3: the home has the today strip (chest, level, album, challenge); a challenge link shows its banner and plays five kicks; the album opens and counts',async()=>{const ctx=await phone(),p=await page(ctx);await p.goto(BASE+'?debug&ch=0123abcd&a=il:mhf&b=il:mta&g=3&n=%D7%93%D7%A0%D7%99');await p.waitForSelector(HOME);
+  assert.match(await p.textContent('.invite'),/דני שלח לך אתגר פנדלים · קלע 3 מתוך 5/);assert.ok(await p.isVisible('[data-chest]')&&await p.isVisible('[data-album]')&&await p.isVisible('[data-challenge]')&&await p.isVisible('.td-lv'));
+  assert.match(await p.textContent('[data-challenge]'),/אתגר מדני/);
+  await p.click('[data-challenge]');await p.waitForSelector('#app[data-screen=challenge]');assert.match(await p.textContent('.card'),/דני.*קלע.*3.*מתוך 5/s);
+  await p.click('#go');await p.waitForSelector('#app[data-screen=game]');
+  const t0=Date.now();let n=0;for(;;){if(Date.now()-t0>120000)throw new Error('the challenge did not finish');const s=await state(p);if(s.end)break;
+    if(s.kick||s.dive){n++;await p.evaluate(n=>{const a=window.__ph.arena;a._kick([0.5,1.8,-1.0,1.2,-2.0][n%5],1.1,0.8)},n)}await p.waitForTimeout(80)}
+  assert.match(await p.textContent('#panel'),/מול 3|מול 2|מול 1|מול 0/);assert.ok(await p.$('#panel [data-act=send]'),'a button to send a challenge back');assert.equal(await p.$('#panel [data-res-share]'),null,'one share button, not two');
+  await ctx.close();
+  const c2=await phone(),q=await page(c2);await q.goto(BASE+'?debug');await q.waitForSelector(HOME);await q.click('[data-album]');await q.waitForSelector('#app[data-screen=album]');assert.match(await q.textContent('.top p'),/0 מתוך 301 קבוצות/);
+  await q.click('.al-country .al-head');assert.ok((await q.$$('.stk')).length>10,'the clubs of the country');assert.equal((await q.$$('.stk.got')).length,0);await c2.close()});
+
 await browser.close();srv.close();
 const unique=[...new Set(problems)];console.log(`\n${passed} passed, ${unique.length} problems`);for(const x of unique)console.log(' - '+x);process.exit(unique.length?1:0);
